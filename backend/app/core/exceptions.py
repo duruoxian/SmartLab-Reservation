@@ -54,10 +54,4 @@ def setup_exception_handlers(app: FastAPI) -> None:
             headers=error.headers,
         )
 
-    @app.exception_handler(Exception)
-    async def handle_unexpected_error(_request: Request, _error: Exception):
-        return JSONResponse(
-            response(None, "服务暂时无法处理请求，请稍后重试", code=500),
-            status_code=500,
-            headers={"Cache-Control": "no-store"},
-        )
+    # 未捕获异常的 500 兜底统一由 RequestIdMiddleware 处理（记录脱敏日志并返回响应）。

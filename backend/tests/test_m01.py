@@ -134,6 +134,7 @@ def test_recovery_is_single_use_and_revokes_sessions(client):
 def test_admin_role_changes_apply_to_existing_token_and_are_audited(client):
     from app.core.database import SessionLocal
     from app.models.entities import OperationLog, User
+    from app.models.enums import AccountStatus
 
     form, account = create_account(client)
     uid = account["user"]["id"]
@@ -152,6 +153,6 @@ def test_admin_role_changes_apply_to_existing_token_and_are_audited(client):
     with SessionLocal.begin() as db:
         logs = db.scalars(select(OperationLog).where(OperationLog.target_user_id == uid, OperationLog.action == "role_change")).all()
         assert [(entry.actor_id, entry.result) for entry in logs] == [(actor_id, "student->admin"), (actor_id, "admin->teacher")]
-        db.get(User, uid).status = "禁用"
+        db.get(User, uid).status = AccountStatus.DISABLED.value
     assert sign_in(client, form).status_code == 403
     assert client.get("/api/users/me", headers=member_headers).status_code == 403

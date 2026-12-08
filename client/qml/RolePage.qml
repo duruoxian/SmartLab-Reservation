@@ -26,10 +26,8 @@ ColumnLayout {
             padding: 11
             onAccepted: submitSearch()
             function submitSearch() {
-                if (!viewModel.busy) {
-                    root.searchText = text
-                    viewModel.loadAccounts(root.searchText, 1)
-                }
+                root.searchText = text
+                viewModel.loadAccounts(root.searchText, 1)
             }
             background: Rectangle {
                 radius: Theme.radius
@@ -43,7 +41,7 @@ ColumnLayout {
             objectName: "roleSearchSubmit"
             variant: "tonal"
             text: "搜索"
-            enabled: !viewModel.busy
+            enabled: !viewModel.loadingAccounts
             onClicked: search.submitSearch()
         }
         Item { Layout.fillWidth: true }
@@ -168,7 +166,7 @@ ColumnLayout {
                             implicitHeight: 36
                             model: root.roleLabels
                             currentIndex: root.roleCodes.indexOf(row.modelData.role)
-                            enabled: !viewModel.busy && row.modelData.id !== viewModel.user.id
+                            enabled: !viewModel.submitting && row.modelData.id !== viewModel.user.id
                         }
                         AppButton {
                             objectName: "roleSave" + row.modelData.id

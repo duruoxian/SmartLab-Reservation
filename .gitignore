@@ -11,3 +11,5 @@ client/build*/
 CMakeLists.txt.user*
 .env
 ~$*
+.commandcode/
+*.vpp.bak_*

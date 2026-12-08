@@ -1,0 +1,33 @@
+@startuml 05_sequence_approval
+' 智约系统预约申请与审批时序图 v1.0 — 与业务流建模.md B02/B03 同步
+actor 申请人 as U
+participant "客户端" as C
+participant "预约服务" as S
+database "数据库" as DB
+actor 管理员 as A
+
+U -> C : 选择设备、时段，填写用途
+C -> S : POST /api/reservations\n(request_key, equipment_id, start_at, end_at, purpose)
+S -> S : 幂等键校验\n(uq_res_user_request)
+S -> S : 冻结检查 frozen_until
+S -> DB : 校验设备 active、开放时段、槽占用\n(uq_slot_equipment_time / uq_slot_user_time)
+alt 校验失败
+  S --> C : 409/403 拒绝
+else 校验通过
+  S -> DB : INSERT t_reservation (pending)\nINSERT t_res_slot × N
+  S --> C : 201 预约单
+  S -> DB : 写通知事件（待审）
+  A -> S : POST /api/reservations/{id}/approval\n(decision, opinion)
+  alt decision = approve
+    S -> DB : UPDATE status='approved'\nINSERT t_approval_log(approve)
+    S -> DB : 写通知事件（已通过）
+    S --> A : 200
+  else decision = reject（意见必填）
+    S -> DB : UPDATE status='rejected'\nINSERT t_approval_log(reject, opinion)\nDELETE t_res_slot
+    S -> DB : 写通知事件（已驳回）
+    S --> A : 200
+  end
+  C -> S : GET /api/reservations?mine
+  S --> C : 预约状态列表
+end
+@enduml

@@ -53,7 +53,6 @@ PageShell {
                     AppButton {
                         variant: "filled"
                         text: viewModel.user.role === "admin" ? "打开角色管理" : "查看个人资料"
-                        enabled: !viewModel.busy
                         onClicked: root.navigate(viewModel.user.role === "admin" ? "roles" : "profile")
                     }
                     Item { Layout.fillHeight: true }
@@ -83,7 +82,7 @@ PageShell {
 
                         Layout.fillWidth: true
                         implicitHeight: 40
-                        hoverEnabled: !viewModel.busy
+                        hoverEnabled: true
                         opacity: clickable ? 1 : 0.55
                         onClicked: root.navigate(entry.modelData.key)
 
@@ -112,9 +111,9 @@ PageShell {
                                 font.pixelSize: 14
                             }
                             Label {
-                                text: "规划中"
+                                text: entry.modelData.key === "equipment" ? "已开放" : "规划中"
                                 textFormat: Text.PlainText
-                                color: Theme.textFaint
+                                color: entry.modelData.key === "equipment" ? Theme.successForeground : Theme.textFaint
                                 font.pixelSize: 12
                             }
                             Label {
@@ -159,7 +158,7 @@ PageShell {
 
                         Layout.fillWidth: true
                         implicitHeight: 46
-                        hoverEnabled: !viewModel.busy
+                        hoverEnabled: true
                         opacity: clickable ? 1 : 0.55
                         onClicked: root.navigate(plan.modelData.key)
 
@@ -199,9 +198,9 @@ PageShell {
                                 }
                             }
                             Label {
-                                text: "规划中"
+                                text: entry.modelData.key === "equipment" ? "已开放" : "规划中"
                                 textFormat: Text.PlainText
-                                color: Theme.textFaint
+                                color: entry.modelData.key === "equipment" ? Theme.successForeground : Theme.textFaint
                                 font.pixelSize: 12
                             }
                             Label {

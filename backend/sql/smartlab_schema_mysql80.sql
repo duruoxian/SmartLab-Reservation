@@ -102,15 +102,19 @@ CREATE TABLE t_lab (
 CREATE TABLE t_lab_open_hour (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   lab_id BIGINT UNSIGNED NOT NULL,
-  weekday TINYINT UNSIGNED NOT NULL,
-  opens_at TIME NOT NULL,
-  closes_at TIME NOT NULL,
+  weekday TINYINT UNSIGNED NOT NULL COMMENT 'ISO 星期：1=周一 … 7=周日',
+  opens_at TIME NOT NULL COMMENT '开放时刻，须落在 30 分钟网格',
+  closes_at TIME NOT NULL COMMENT '闭馆时刻，须落在 30 分钟网格',
   UNIQUE KEY uq_open_lab_day_start (lab_id, weekday, opens_at),
   CONSTRAINT fk_open_lab FOREIGN KEY (lab_id) REFERENCES t_lab (id),
   CONSTRAINT ck_open_weekday CHECK (weekday BETWEEN 1 AND 7),
   CONSTRAINT ck_open_time CHECK (
     opens_at >= '00:00:00' AND opens_at < closes_at
-    AND closes_at <= '24:00:00'
+    AND closes_at <= '23:59:59'
+  ),
+  CONSTRAINT ck_open_grid CHECK (
+    MINUTE(opens_at) IN (0, 30) AND SECOND(opens_at) = 0
+    AND MINUTE(closes_at) IN (0, 30) AND SECOND(closes_at) = 0
   )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   COLLATE=utf8mb4_0900_ai_ci COMMENT='实验室开放时段表';
@@ -322,4 +326,9 @@ INSERT INTO t_dict (type, code, name, sort_order) VALUES
   ('role', 'teacher', '教师', 20),
   ('role', 'admin', '管理员', 30),
   ('violation_type', 'no_show', '未签到', 10),
-  ('violation_type', 'late_return', '逾期未归还', 20);
+  ('violation_type', 'late_return', '逾期未归还', 20),
+  ('equipment_category', 'computer', '计算机', 10),
+  ('equipment_category', 'network', '网络设备', 20),
+  ('equipment_category', 'embedded', '嵌入式开发', 30),
+  ('equipment_category', 'instrument', '仪器仪表', 40),
+  ('equipment_category', 'other', '其他', 50);

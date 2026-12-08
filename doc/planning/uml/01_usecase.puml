@@ -1,0 +1,59 @@
+@startuml 01_usecase
+' 智约系统用例图 v1.0 — 与 doc/planning/业务流建模.md v1.0 同步
+left to right direction
+skinparam packageStyle rectangle
+
+actor "学生" as Student
+actor "教师" as Teacher
+actor "实验室管理员" as Admin
+actor "定时调度器" as Scheduler
+
+Student <|-- Teacher
+
+rectangle "智约·实验室设备预约管理系统" {
+  usecase "注册账号" as UC1
+  usecase "登录认证" as UC2
+  usecase "找回密码" as UC3
+  usecase "维护个人资料" as UC4
+  usecase "浏览设备与可约时段" as UC5
+  usecase "提交预约申请" as UC6
+  usecase "取消预约" as UC7
+  usecase "审批预约" as UC8
+  usecase "签到" as UC9
+  usecase "归还设备" as UC10
+  usecase "违约处理与冻结" as UC11
+  usecase "查看站内消息" as UC12
+  usecase "账号与角色管理" as UC13
+  usecase "查看统计报表" as UC14
+  usecase "查询操作审计日志" as UC15
+  usecase "超时违约扫描" as UC16
+  usecase "留审批记录" as UC17
+  usecase "判定违约" as UC18
+  usecase "滚动续签会话" as UC19
+}
+
+Student --> UC1
+Student --> UC2
+Student --> UC3
+Student --> UC4
+Student --> UC5
+Student --> UC6
+Student --> UC7
+Student --> UC9
+Student --> UC10
+Student --> UC12
+
+Admin --> UC8
+Admin --> UC11
+Admin --> UC13
+Admin --> UC14
+Admin --> UC15
+Admin --> UC12
+
+Scheduler --> UC16
+
+UC6 ..> UC19 : <<include>>
+UC8 ..> UC17 : <<include>>
+UC10 ..> UC18 : <<include>>
+UC16 ..> UC18 : <<include>>
+@enduml

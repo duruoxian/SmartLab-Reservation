@@ -43,10 +43,15 @@ try {
     & $Python -B -c 'import fastapi, uvicorn, sqlalchemy, jwt'
     if ($LASTEXITCODE -ne 0) { throw "Install backend dependencies from $backend\requirements.txt first." }
 
-    & $cmake -S $qtSource -B $qtBuild -G Ninja "-DCMAKE_PREFIX_PATH=$qt" "-DCMAKE_MAKE_PROGRAM=$ninja" "-DCMAKE_CXX_COMPILER=$gxx" '-DCMAKE_BUILD_TYPE=Release'
-    if ($LASTEXITCODE -ne 0) { throw 'CMake configuration failed.' }
-    & $cmake --build $qtBuild
-    if ($LASTEXITCODE -ne 0) { throw 'Qt client build failed.' }
+    Push-Location -LiteralPath $scratch
+    try {
+        & $cmake -S $qtSource -B $qtBuild -G Ninja "-DCMAKE_PREFIX_PATH=$qt" "-DCMAKE_MAKE_PROGRAM=$ninja" "-DCMAKE_CXX_COMPILER=$gxx" '-DCMAKE_BUILD_TYPE=Release'
+        if ($LASTEXITCODE -ne 0) { throw 'CMake configuration failed.' }
+        & $cmake --build $qtBuild
+        if ($LASTEXITCODE -ne 0) { throw 'Qt client build failed.' }
+    } finally {
+        Pop-Location
+    }
     $executable = Join-Path $build 'SmartLab.exe'
     Copy-Item -LiteralPath (Join-Path $qtBuild 'SmartLab.exe') -Destination $executable -Force
     if ($BuildOnly) {

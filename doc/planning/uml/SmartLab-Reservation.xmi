@@ -1,0 +1,576 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xmi:XMI xmi:version="2.1"
+    xmlns:xmi="http://schema.omg.org/spec/XMI/2.1"
+    xmlns:uml="http://schema.omg.org/spec/UML/2.2">
+  <uml:Model xmi:id="M_SmartLab" name="智约实验室设备预约管理系统">
+    <packagedElement xmi:type="uml:PrimitiveType" xmi:id="pt_String" name="String"/>
+    <packagedElement xmi:type="uml:PrimitiveType" xmi:id="pt_Integer" name="Integer"/>
+    <packagedElement xmi:type="uml:PrimitiveType" xmi:id="pt_Long" name="Long"/>
+    <packagedElement xmi:type="uml:PrimitiveType" xmi:id="pt_Boolean" name="Boolean"/>
+    <packagedElement xmi:type="uml:PrimitiveType" xmi:id="pt_DateTime" name="DateTime"/>
+
+    <!-- ============ 01 用例模型 ============ -->
+    <packagedElement xmi:type="uml:Package" xmi:id="P1" name="01_用例模型">
+      <packagedElement xmi:type="uml:Actor" xmi:id="A_Stu" name="学生"/>
+      <packagedElement xmi:type="uml:Actor" xmi:id="A_Tea" name="教师">
+        <generalization xmi:id="G1" general="A_Stu"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Actor" xmi:id="A_Adm" name="实验室管理员"/>
+      <packagedElement xmi:type="uml:Actor" xmi:id="A_Sch" name="定时调度器"/>
+
+      <packagedElement xmi:type="uml:UseCase" xmi:id="U1" name="注册账号"/>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="U2" name="登录认证"/>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="U3" name="找回密码"/>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="U4" name="维护个人资料"/>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="U5" name="浏览设备与可约时段"/>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="U6" name="提交预约申请">
+        <include xmi:id="I1" addition="U19"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="U7" name="取消预约"/>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="U8" name="审批预约">
+        <include xmi:id="I2" addition="U17"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="U9" name="签到"/>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="U10" name="归还设备">
+        <include xmi:id="I3" addition="U18"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="U11" name="违约处理与冻结"/>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="U12" name="查看站内消息"/>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="U13" name="账号与角色管理"/>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="U14" name="查看统计报表"/>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="U15" name="查询操作审计日志"/>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="U16" name="超时违约扫描">
+        <include xmi:id="I4" addition="U18"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="U17" name="留审批记录"/>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="U18" name="判定违约"/>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="U19" name="滚动续签会话"/>
+
+      <packagedElement xmi:type="uml:Association" xmi:id="AS01">
+        <memberEnd xmi:idref="AS01e1"/><memberEnd xmi:idref="AS01e2"/>
+        <ownedEnd xmi:id="AS01e1" xmi:type="uml:Property" type="A_Stu" association="AS01"/>
+        <ownedEnd xmi:id="AS01e2" xmi:type="uml:Property" type="U1" association="AS01"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="AS02">
+        <memberEnd xmi:idref="AS02e1"/><memberEnd xmi:idref="AS02e2"/>
+        <ownedEnd xmi:id="AS02e1" xmi:type="uml:Property" type="A_Stu" association="AS02"/>
+        <ownedEnd xmi:id="AS02e2" xmi:type="uml:Property" type="U2" association="AS02"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="AS03">
+        <memberEnd xmi:idref="AS03e1"/><memberEnd xmi:idref="AS03e2"/>
+        <ownedEnd xmi:id="AS03e1" xmi:type="uml:Property" type="A_Stu" association="AS03"/>
+        <ownedEnd xmi:id="AS03e2" xmi:type="uml:Property" type="U3" association="AS03"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="AS04">
+        <memberEnd xmi:idref="AS04e1"/><memberEnd xmi:idref="AS04e2"/>
+        <ownedEnd xmi:id="AS04e1" xmi:type="uml:Property" type="A_Stu" association="AS04"/>
+        <ownedEnd xmi:id="AS04e2" xmi:type="uml:Property" type="U4" association="AS04"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="AS05">
+        <memberEnd xmi:idref="AS05e1"/><memberEnd xmi:idref="AS05e2"/>
+        <ownedEnd xmi:id="AS05e1" xmi:type="uml:Property" type="A_Stu" association="AS05"/>
+        <ownedEnd xmi:id="AS05e2" xmi:type="uml:Property" type="U5" association="AS05"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="AS06">
+        <memberEnd xmi:idref="AS06e1"/><memberEnd xmi:idref="AS06e2"/>
+        <ownedEnd xmi:id="AS06e1" xmi:type="uml:Property" type="A_Stu" association="AS06"/>
+        <ownedEnd xmi:id="AS06e2" xmi:type="uml:Property" type="U6" association="AS06"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="AS07">
+        <memberEnd xmi:idref="AS07e1"/><memberEnd xmi:idref="AS07e2"/>
+        <ownedEnd xmi:id="AS07e1" xmi:type="uml:Property" type="A_Stu" association="AS07"/>
+        <ownedEnd xmi:id="AS07e2" xmi:type="uml:Property" type="U7" association="AS07"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="AS08">
+        <memberEnd xmi:idref="AS08e1"/><memberEnd xmi:idref="AS08e2"/>
+        <ownedEnd xmi:id="AS08e1" xmi:type="uml:Property" type="A_Stu" association="AS08"/>
+        <ownedEnd xmi:id="AS08e2" xmi:type="uml:Property" type="U9" association="AS08"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="AS09">
+        <memberEnd xmi:idref="AS09e1"/><memberEnd xmi:idref="AS09e2"/>
+        <ownedEnd xmi:id="AS09e1" xmi:type="uml:Property" type="A_Stu" association="AS09"/>
+        <ownedEnd xmi:id="AS09e2" xmi:type="uml:Property" type="U10" association="AS09"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="AS10">
+        <memberEnd xmi:idref="AS10e1"/><memberEnd xmi:idref="AS10e2"/>
+        <ownedEnd xmi:id="AS10e1" xmi:type="uml:Property" type="A_Stu" association="AS10"/>
+        <ownedEnd xmi:id="AS10e2" xmi:type="uml:Property" type="U12" association="AS10"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="AS11">
+        <memberEnd xmi:idref="AS11e1"/><memberEnd xmi:idref="AS11e2"/>
+        <ownedEnd xmi:id="AS11e1" xmi:type="uml:Property" type="A_Adm" association="AS11"/>
+        <ownedEnd xmi:id="AS11e2" xmi:type="uml:Property" type="U8" association="AS11"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="AS12">
+        <memberEnd xmi:idref="AS12e1"/><memberEnd xmi:idref="AS12e2"/>
+        <ownedEnd xmi:id="AS12e1" xmi:type="uml:Property" type="A_Adm" association="AS12"/>
+        <ownedEnd xmi:id="AS12e2" xmi:type="uml:Property" type="U11" association="AS12"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="AS13">
+        <memberEnd xmi:idref="AS13e1"/><memberEnd xmi:idref="AS13e2"/>
+        <ownedEnd xmi:id="AS13e1" xmi:type="uml:Property" type="A_Adm" association="AS13"/>
+        <ownedEnd xmi:id="AS13e2" xmi:type="uml:Property" type="U12" association="AS13"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="AS14">
+        <memberEnd xmi:idref="AS14e1"/><memberEnd xmi:idref="AS14e2"/>
+        <ownedEnd xmi:id="AS14e1" xmi:type="uml:Property" type="A_Adm" association="AS14"/>
+        <ownedEnd xmi:id="AS14e2" xmi:type="uml:Property" type="U13" association="AS14"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="AS15">
+        <memberEnd xmi:idref="AS15e1"/><memberEnd xmi:idref="AS15e2"/>
+        <ownedEnd xmi:id="AS15e1" xmi:type="uml:Property" type="A_Adm" association="AS15"/>
+        <ownedEnd xmi:id="AS15e2" xmi:type="uml:Property" type="U14" association="AS15"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="AS16">
+        <memberEnd xmi:idref="AS16e1"/><memberEnd xmi:idref="AS16e2"/>
+        <ownedEnd xmi:id="AS16e1" xmi:type="uml:Property" type="A_Adm" association="AS16"/>
+        <ownedEnd xmi:id="AS16e2" xmi:type="uml:Property" type="U15" association="AS16"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="AS17">
+        <memberEnd xmi:idref="AS17e1"/><memberEnd xmi:idref="AS17e2"/>
+        <ownedEnd xmi:id="AS17e1" xmi:type="uml:Property" type="A_Sch" association="AS17"/>
+        <ownedEnd xmi:id="AS17e2" xmi:type="uml:Property" type="U16" association="AS17"/>
+      </packagedElement>
+    </packagedElement>
+
+    <!-- ============ 02 领域模型 ============ -->
+    <packagedElement xmi:type="uml:Package" xmi:id="P2" name="02_领域模型">
+      <packagedElement xmi:type="uml:Enumeration" xmi:id="E_Role" name="用户角色">
+        <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="E_Role_s" name="student"/>
+        <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="E_Role_t" name="teacher"/>
+        <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="E_Role_a" name="admin"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Enumeration" xmi:id="E_UserStatus" name="用户状态">
+        <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="E_UserStatus_1" name="启用"/>
+        <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="E_UserStatus_0" name="禁用"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Enumeration" xmi:id="E_EquipStatus" name="设备状态">
+        <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="E_EquipStatus_a" name="active"/>
+        <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="E_EquipStatus_m" name="maintenance"/>
+        <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="E_EquipStatus_d" name="disabled"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Enumeration" xmi:id="E_ResStatus" name="预约状态">
+        <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="E_ResStatus_p" name="pending"/>
+        <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="E_ResStatus_a" name="approved"/>
+        <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="E_ResStatus_r" name="rejected"/>
+        <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="E_ResStatus_i" name="in_use"/>
+        <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="E_ResStatus_c" name="completed"/>
+        <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="E_ResStatus_x" name="cancelled"/>
+        <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="E_ResStatus_v" name="violated"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Enumeration" xmi:id="E_Decision" name="审批决定">
+        <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="E_Decision_ap" name="approve"/>
+        <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="E_Decision_rj" name="reject"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Enumeration" xmi:id="E_VioType" name="违约类型">
+        <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="E_VioType_ns" name="no_show"/>
+        <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="E_VioType_lr" name="late_return"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Enumeration" xmi:id="E_VioStatus" name="违约状态">
+        <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="E_VioStatus_o" name="open"/>
+        <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="E_VioStatus_r" name="resolved"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Enumeration" xmi:id="E_Hold" name="设备占用原因">
+        <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="E_Hold_iu" name="in_use"/>
+        <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="E_Hold_od" name="overdue"/>
+        <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="E_Hold_ap" name="admin_pending"/>
+      </packagedElement>
+
+      <packagedElement xmi:type="uml:Class" xmi:id="C_User" name="User">
+        <ownedAttribute xmi:id="C_User_1" name="userNo" type="pt_String"/>
+        <ownedAttribute xmi:id="C_User_2" name="name" type="pt_String"/>
+        <ownedAttribute xmi:id="C_User_3" name="role" type="E_Role"/>
+        <ownedAttribute xmi:id="C_User_4" name="phone" type="pt_String"/>
+        <ownedAttribute xmi:id="C_User_5" name="passwordHash" type="pt_String"/>
+        <ownedAttribute xmi:id="C_User_6" name="recoveryHash" type="pt_String"/>
+        <ownedAttribute xmi:id="C_User_7" name="failCount" type="pt_Integer"/>
+        <ownedAttribute xmi:id="C_User_8" name="lockUntil" type="pt_Long"/>
+        <ownedAttribute xmi:id="C_User_9" name="violationCount" type="pt_Integer"/>
+        <ownedAttribute xmi:id="C_User_10" name="frozenUntil" type="pt_Long"/>
+        <ownedAttribute xmi:id="C_User_11" name="status" type="E_UserStatus"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="C_AuthSession" name="AuthSession">
+        <ownedAttribute xmi:id="C_AuthSession_1" name="sid" type="pt_String"/>
+        <ownedAttribute xmi:id="C_AuthSession_2" name="lastActivityAt" type="pt_Long"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="C_PasswordReset" name="PasswordReset">
+        <ownedAttribute xmi:id="C_PasswordReset_1" name="tokenHash" type="pt_String"/>
+        <ownedAttribute xmi:id="C_PasswordReset_2" name="expiresAt" type="pt_DateTime"/>
+        <ownedAttribute xmi:id="C_PasswordReset_3" name="usedAt" type="pt_DateTime"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="C_Dept" name="Dept">
+        <ownedAttribute xmi:id="C_Dept_1" name="deptCode" type="pt_String"/>
+        <ownedAttribute xmi:id="C_Dept_2" name="deptName" type="pt_String"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="C_Dict" name="Dict">
+        <ownedAttribute xmi:id="C_Dict_1" name="type" type="pt_String"/>
+        <ownedAttribute xmi:id="C_Dict_2" name="code" type="pt_String"/>
+        <ownedAttribute xmi:id="C_Dict_3" name="name" type="pt_String"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="C_Lab" name="Lab">
+        <ownedAttribute xmi:id="C_Lab_1" name="labCode" type="pt_String"/>
+        <ownedAttribute xmi:id="C_Lab_2" name="labName" type="pt_String"/>
+        <ownedAttribute xmi:id="C_Lab_3" name="location" type="pt_String"/>
+        <ownedAttribute xmi:id="C_Lab_4" name="isActive" type="pt_Boolean"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="C_LabOpenHour" name="LabOpenHour">
+        <ownedAttribute xmi:id="C_LabOpenHour_1" name="weekday" type="pt_Integer"/>
+        <ownedAttribute xmi:id="C_LabOpenHour_2" name="opensAt" type="pt_String"/>
+        <ownedAttribute xmi:id="C_LabOpenHour_3" name="closesAt" type="pt_String"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="C_Equipment" name="Equipment">
+        <ownedAttribute xmi:id="C_Equipment_1" name="equipmentCode" type="pt_String"/>
+        <ownedAttribute xmi:id="C_Equipment_2" name="equipmentName" type="pt_String"/>
+        <ownedAttribute xmi:id="C_Equipment_3" name="model" type="pt_String"/>
+        <ownedAttribute xmi:id="C_Equipment_4" name="categoryCode" type="pt_String"/>
+        <ownedAttribute xmi:id="C_Equipment_5" name="status" type="E_EquipStatus"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="C_Reservation" name="Reservation">
+        <ownedAttribute xmi:id="C_Reservation_1" name="reservationNo" type="pt_String"/>
+        <ownedAttribute xmi:id="C_Reservation_2" name="requestKey" type="pt_String"/>
+        <ownedAttribute xmi:id="C_Reservation_3" name="startAt" type="pt_DateTime"/>
+        <ownedAttribute xmi:id="C_Reservation_4" name="endAt" type="pt_DateTime"/>
+        <ownedAttribute xmi:id="C_Reservation_5" name="purpose" type="pt_String"/>
+        <ownedAttribute xmi:id="C_Reservation_6" name="status" type="E_ResStatus"/>
+        <ownedAttribute xmi:id="C_Reservation_7" name="checkedInAt" type="pt_DateTime"/>
+        <ownedAttribute xmi:id="C_Reservation_8" name="returnedAt" type="pt_DateTime"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="C_ResSlot" name="ResSlot">
+        <ownedAttribute xmi:id="C_ResSlot_1" name="slotStart" type="pt_DateTime"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="C_Custody" name="EquipmentCustody">
+        <ownedAttribute xmi:id="C_Custody_1" name="holdReason" type="E_Hold"/>
+        <ownedAttribute xmi:id="C_Custody_2" name="heldAt" type="pt_DateTime"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="C_ApprovalLog" name="ApprovalLog">
+        <ownedAttribute xmi:id="C_ApprovalLog_1" name="decision" type="E_Decision"/>
+        <ownedAttribute xmi:id="C_ApprovalLog_2" name="opinion" type="pt_String"/>
+        <ownedAttribute xmi:id="C_ApprovalLog_3" name="decidedAt" type="pt_DateTime"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="C_Violation" name="Violation">
+        <ownedAttribute xmi:id="C_Violation_1" name="violationType" type="E_VioType"/>
+        <ownedAttribute xmi:id="C_Violation_2" name="status" type="E_VioStatus"/>
+        <ownedAttribute xmi:id="C_Violation_3" name="occurredAt" type="pt_DateTime"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="C_NtfEvent" name="NotificationEvent">
+        <ownedAttribute xmi:id="C_NtfEvent_1" name="type" type="pt_String"/>
+        <ownedAttribute xmi:id="C_NtfEvent_2" name="payload" type="pt_String"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="C_Ntf" name="Notification">
+        <ownedAttribute xmi:id="C_Ntf_1" name="readAt" type="pt_DateTime"/>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="C_OpLog" name="OperationLog">
+        <ownedAttribute xmi:id="C_OpLog_1" name="action" type="pt_String"/>
+        <ownedAttribute xmi:id="C_OpLog_2" name="createdAt" type="pt_Long"/>
+      </packagedElement>
+
+      <packagedElement xmi:type="uml:Association" xmi:id="CA01" name="建立会话">
+        <memberEnd xmi:idref="CA01e1"/><memberEnd xmi:idref="CA01e2"/>
+        <ownedEnd xmi:id="CA01e1" xmi:type="uml:Property" name="申请人" type="C_User" association="CA01">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA01l1" value="1"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA01u1" value="1"/>
+        </ownedEnd>
+        <ownedEnd xmi:id="CA01e2" xmi:type="uml:Property" type="C_AuthSession" association="CA01">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA01l2" value="0"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA01u2" value="*"/>
+        </ownedEnd>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="CA02" name="发起重置">
+        <memberEnd xmi:idref="CA02e1"/><memberEnd xmi:idref="CA02e2"/>
+        <ownedEnd xmi:id="CA02e1" xmi:type="uml:Property" type="C_User" association="CA02">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA02l1" value="1"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA02u1" value="1"/>
+        </ownedEnd>
+        <ownedEnd xmi:id="CA02e2" xmi:type="uml:Property" type="C_PasswordReset" association="CA02">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA02l2" value="0"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA02u2" value="*"/>
+        </ownedEnd>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="CA03" name="归属院系">
+        <memberEnd xmi:idref="CA03e1"/><memberEnd xmi:idref="CA03e2"/>
+        <ownedEnd xmi:id="CA03e1" xmi:type="uml:Property" type="C_Dept" association="CA03">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA03l1" value="0"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA03u1" value="1"/>
+        </ownedEnd>
+        <ownedEnd xmi:id="CA03e2" xmi:type="uml:Property" type="C_User" association="CA03">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA03l2" value="0"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA03u2" value="*"/>
+        </ownedEnd>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="CA04" name="实验室归属">
+        <memberEnd xmi:idref="CA04e1"/><memberEnd xmi:idref="CA04e2"/>
+        <ownedEnd xmi:id="CA04e1" xmi:type="uml:Property" type="C_Dept" association="CA04">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA04l1" value="0"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA04u1" value="1"/>
+        </ownedEnd>
+        <ownedEnd xmi:id="CA04e2" xmi:type="uml:Property" type="C_Lab" association="CA04">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA04l2" value="0"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA04u2" value="*"/>
+        </ownedEnd>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="CA05" name="开放时段">
+        <memberEnd xmi:idref="CA05e1"/><memberEnd xmi:idref="CA05e2"/>
+        <ownedEnd xmi:id="CA05e1" xmi:type="uml:Property" type="C_Lab" association="CA05">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA05l1" value="1"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA05u1" value="1"/>
+        </ownedEnd>
+        <ownedEnd xmi:id="CA05e2" xmi:type="uml:Property" aggregation="composite" type="C_LabOpenHour" association="CA05">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA05l2" value="0"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA05u2" value="*"/>
+        </ownedEnd>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="CA06" name="存放于">
+        <memberEnd xmi:idref="CA06e1"/><memberEnd xmi:idref="CA06e2"/>
+        <ownedEnd xmi:id="CA06e1" xmi:type="uml:Property" type="C_Lab" association="CA06">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA06l1" value="1"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA06u1" value="1"/>
+        </ownedEnd>
+        <ownedEnd xmi:id="CA06e2" xmi:type="uml:Property" type="C_Equipment" association="CA06">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA06l2" value="0"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA06u2" value="*"/>
+        </ownedEnd>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="CA07" name="实物占用">
+        <memberEnd xmi:idref="CA07e1"/><memberEnd xmi:idref="CA07e2"/>
+        <ownedEnd xmi:id="CA07e1" xmi:type="uml:Property" type="C_Equipment" association="CA07">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA07l1" value="1"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA07u1" value="1"/>
+        </ownedEnd>
+        <ownedEnd xmi:id="CA07e2" xmi:type="uml:Property" type="C_Custody" association="CA07">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA07l2" value="0"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA07u2" value="1"/>
+        </ownedEnd>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="CA08" name="提交">
+        <memberEnd xmi:idref="CA08e1"/><memberEnd xmi:idref="CA08e2"/>
+        <ownedEnd xmi:id="CA08e1" xmi:type="uml:Property" name="申请人" type="C_User" association="CA08">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA08l1" value="1"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA08u1" value="1"/>
+        </ownedEnd>
+        <ownedEnd xmi:id="CA08e2" xmi:type="uml:Property" type="C_Reservation" association="CA08">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA08l2" value="0"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA08u2" value="*"/>
+        </ownedEnd>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="CA09" name="被预约">
+        <memberEnd xmi:idref="CA09e1"/><memberEnd xmi:idref="CA09e2"/>
+        <ownedEnd xmi:id="CA09e1" xmi:type="uml:Property" type="C_Equipment" association="CA09">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA09l1" value="1"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA09u1" value="1"/>
+        </ownedEnd>
+        <ownedEnd xmi:id="CA09e2" xmi:type="uml:Property" type="C_Reservation" association="CA09">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA09l2" value="0"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA09u2" value="*"/>
+        </ownedEnd>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="CA10" name="占用槽">
+        <memberEnd xmi:idref="CA10e1"/><memberEnd xmi:idref="CA10e2"/>
+        <ownedEnd xmi:id="CA10e1" xmi:type="uml:Property" type="C_Reservation" association="CA10">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA10l1" value="1"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA10u1" value="1"/>
+        </ownedEnd>
+        <ownedEnd xmi:id="CA10e2" xmi:type="uml:Property" aggregation="composite" type="C_ResSlot" association="CA10">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA10l2" value="1"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA10u2" value="*"/>
+        </ownedEnd>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="CA11" name="审批">
+        <memberEnd xmi:idref="CA11e1"/><memberEnd xmi:idref="CA11e2"/>
+        <ownedEnd xmi:id="CA11e1" xmi:type="uml:Property" type="C_Reservation" association="CA11">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA11l1" value="1"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA11u1" value="1"/>
+        </ownedEnd>
+        <ownedEnd xmi:id="CA11e2" xmi:type="uml:Property" type="C_ApprovalLog" association="CA11">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA11l2" value="0"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA11u2" value="1"/>
+        </ownedEnd>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="CA12" name="审批人">
+        <memberEnd xmi:idref="CA12e1"/><memberEnd xmi:idref="CA12e2"/>
+        <ownedEnd xmi:id="CA12e1" xmi:type="uml:Property" name="审批人" type="C_User" association="CA12">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA12l1" value="1"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA12u1" value="1"/>
+        </ownedEnd>
+        <ownedEnd xmi:id="CA12e2" xmi:type="uml:Property" type="C_ApprovalLog" association="CA12">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA12l2" value="0"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA12u2" value="*"/>
+        </ownedEnd>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="CA13" name="产生违约">
+        <memberEnd xmi:idref="CA13e1"/><memberEnd xmi:idref="CA13e2"/>
+        <ownedEnd xmi:id="CA13e1" xmi:type="uml:Property" type="C_Reservation" association="CA13">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA13l1" value="1"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA13u1" value="1"/>
+        </ownedEnd>
+        <ownedEnd xmi:id="CA13e2" xmi:type="uml:Property" type="C_Violation" association="CA13">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA13l2" value="0"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA13u2" value="*"/>
+        </ownedEnd>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="CA14" name="持有">
+        <memberEnd xmi:idref="CA14e1"/><memberEnd xmi:idref="CA14e2"/>
+        <ownedEnd xmi:id="CA14e1" xmi:type="uml:Property" name="持有人" type="C_User" association="CA14">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA14l1" value="1"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA14u1" value="1"/>
+        </ownedEnd>
+        <ownedEnd xmi:id="CA14e2" xmi:type="uml:Property" type="C_Custody" association="CA14">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA14l2" value="0"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA14u2" value="1"/>
+        </ownedEnd>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="CA15" name="接收消息">
+        <memberEnd xmi:idref="CA15e1"/><memberEnd xmi:idref="CA15e2"/>
+        <ownedEnd xmi:id="CA15e1" xmi:type="uml:Property" name="收件人" type="C_User" association="CA15">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA15l1" value="1"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA15u1" value="1"/>
+        </ownedEnd>
+        <ownedEnd xmi:id="CA15e2" xmi:type="uml:Property" type="C_Ntf" association="CA15">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA15l2" value="0"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA15u2" value="*"/>
+        </ownedEnd>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="CA16" name="派生消息">
+        <memberEnd xmi:idref="CA16e1"/><memberEnd xmi:idref="CA16e2"/>
+        <ownedEnd xmi:id="CA16e1" xmi:type="uml:Property" type="C_NtfEvent" association="CA16">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA16l1" value="1"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA16u1" value="1"/>
+        </ownedEnd>
+        <ownedEnd xmi:id="CA16e2" xmi:type="uml:Property" aggregation="composite" type="C_Ntf" association="CA16">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA16l2" value="0"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA16u2" value="*"/>
+        </ownedEnd>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="CA17" name="操作留痕">
+        <memberEnd xmi:idref="CA17e1"/><memberEnd xmi:idref="CA17e2"/>
+        <ownedEnd xmi:id="CA17e1" xmi:type="uml:Property" name="操作人" type="C_User" association="CA17">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA17l1" value="1"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA17u1" value="1"/>
+        </ownedEnd>
+        <ownedEnd xmi:id="CA17e2" xmi:type="uml:Property" type="C_OpLog" association="CA17">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="CA17l2" value="0"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="CA17u2" value="*"/>
+        </ownedEnd>
+      </packagedElement>
+    </packagedElement>
+
+    <!-- ============ 03 行为模型 ============ -->
+    <packagedElement xmi:type="uml:Package" xmi:id="P3" name="03_行为模型">
+      <packagedElement xmi:type="uml:StateMachine" xmi:id="SM_Res" name="预约状态机">
+        <region xmi:id="SM_Res_r" name="预约生命周期">
+          <subvertex xmi:type="uml:Pseudostate" xmi:id="SM_p0" name="初始" kind="initial"/>
+          <subvertex xmi:type="uml:State" xmi:id="SM_pending" name="pending"/>
+          <subvertex xmi:type="uml:State" xmi:id="SM_approved" name="approved"/>
+          <subvertex xmi:type="uml:State" xmi:id="SM_inuse" name="in_use"/>
+          <subvertex xmi:type="uml:State" xmi:id="SM_violated" name="violated"/>
+          <subvertex xmi:type="uml:FinalState" xmi:id="SM_completed" name="completed"/>
+          <subvertex xmi:type="uml:FinalState" xmi:id="SM_rejected" name="rejected"/>
+          <subvertex xmi:type="uml:FinalState" xmi:id="SM_cancelled" name="cancelled"/>
+          <transition xmi:id="SMt0" source="SM_p0" target="SM_pending" name="提交申请">
+            <guard xmi:type="uml:Constraint" xmi:id="SMt0g">
+              <specification xmi:type="uml:LiteralString" xmi:id="SMt0gs" value="未冻结且槽可用"/>
+            </guard>
+          </transition>
+          <transition xmi:id="SMt1" source="SM_pending" target="SM_approved" name="审批通过 / 写审批记录,通知"/>
+          <transition xmi:id="SMt2" source="SM_pending" target="SM_rejected" name="审批驳回[意见非空] / 释放槽,通知"/>
+          <transition xmi:id="SMt3" source="SM_pending" target="SM_cancelled" name="申请人取消 / 释放槽"/>
+          <transition xmi:id="SMt4" source="SM_approved" target="SM_inuse" name="签到 / 写checked_in_at,占用设备"/>
+          <transition xmi:id="SMt5" source="SM_approved" target="SM_violated" name="超时未签到 / 违约no_show,释放槽"/>
+          <transition xmi:id="SMt6" source="SM_approved" target="SM_cancelled" name="申请人取消 / 释放槽"/>
+          <transition xmi:id="SMt7" source="SM_inuse" target="SM_completed" name="归还 / 写returned_at,释放设备"/>
+          <transition xmi:id="SMt8" source="SM_inuse" target="SM_violated" name="逾期未还 / 违约late_return,占用转overdue"/>
+          <transition xmi:id="SMt9" source="SM_violated" target="SM_completed" name="管理员补办归还 / 释放设备"/>
+        </region>
+      </packagedElement>
+
+      <packagedElement xmi:type="uml:Activity" xmi:id="ACT_Res" name="预约全流程活动">
+        <node xmi:type="uml:InitialNode" xmi:id="AC_n0" name="开始"/>
+        <node xmi:type="uml:OpaqueAction" xmi:id="AC_a1" name="浏览设备与可约时段"/>
+        <node xmi:type="uml:OpaqueAction" xmi:id="AC_a2" name="选择30分钟槽时段并填写用途"/>
+        <node xmi:type="uml:OpaqueAction" xmi:id="AC_a3" name="提交申请(携带幂等键request_key)"/>
+        <node xmi:type="uml:DecisionNode" xmi:id="AC_d1" name="申请人被冻结?"/>
+        <node xmi:type="uml:OpaqueAction" xmi:id="AC_a4" name="拒绝提交,返回冻结截止时间"/>
+        <node xmi:type="uml:DecisionNode" xmi:id="AC_d2" name="设备可约且槽未被占用?"/>
+        <node xmi:type="uml:OpaqueAction" xmi:id="AC_a5" name="拒绝提交(409冲突)"/>
+        <node xmi:type="uml:OpaqueAction" xmi:id="AC_a6" name="创建预约status=pending并写入占用槽"/>
+        <node xmi:type="uml:OpaqueAction" xmi:id="AC_a7" name="通知管理员待审"/>
+        <node xmi:type="uml:DecisionNode" xmi:id="AC_d3" name="管理员审批"/>
+        <node xmi:type="uml:OpaqueAction" xmi:id="AC_a8" name="写审批记录reject,置rejected,释放槽,通知"/>
+        <node xmi:type="uml:OpaqueAction" xmi:id="AC_a9" name="写审批记录approve,置approved,通知"/>
+        <node xmi:type="uml:DecisionNode" xmi:id="AC_d4" name="时段内签到?"/>
+        <node xmi:type="uml:OpaqueAction" xmi:id="AC_a10" name="调度器判定超时,置violated,写违约no_show,违约计数"/>
+        <node xmi:type="uml:OpaqueAction" xmi:id="AC_a11" name="签到,写checked_in_at,置in_use,占用设备"/>
+        <node xmi:type="uml:DecisionNode" xmi:id="AC_d5" name="结束时刻前归还?"/>
+        <node xmi:type="uml:OpaqueAction" xmi:id="AC_a12" name="调度器判定逾期,置violated,写违约late_return,占用转overdue"/>
+        <node xmi:type="uml:OpaqueAction" xmi:id="AC_a13" name="管理员补办归还并处置违约记录"/>
+        <node xmi:type="uml:OpaqueAction" xmi:id="AC_a14" name="归还,写returned_at,置completed,释放设备"/>
+        <node xmi:type="uml:ActivityFinalNode" xmi:id="AC_f1" name="终止"/>
+        <node xmi:type="uml:ActivityFinalNode" xmi:id="AC_f2" name="结束"/>
+        <edge xmi:type="uml:ControlFlow" xmi:id="ACe0" source="AC_n0" target="AC_a1"/>
+        <edge xmi:type="uml:ControlFlow" xmi:id="ACe1" source="AC_a1" target="AC_a2"/>
+        <edge xmi:type="uml:ControlFlow" xmi:id="ACe2" source="AC_a2" target="AC_a3"/>
+        <edge xmi:type="uml:ControlFlow" xmi:id="ACe3" source="AC_a3" target="AC_d1"/>
+        <edge xmi:type="uml:ControlFlow" xmi:id="ACe4" source="AC_d1" target="AC_a4">
+          <guard xmi:type="uml:Constraint" xmi:id="ACe4g">
+            <specification xmi:type="uml:LiteralString" xmi:id="ACe4gs" value="是"/>
+          </guard>
+        </edge>
+        <edge xmi:type="uml:ControlFlow" xmi:id="ACe5" source="AC_a4" target="AC_f1"/>
+        <edge xmi:type="uml:ControlFlow" xmi:id="ACe6" source="AC_d1" target="AC_d2">
+          <guard xmi:type="uml:Constraint" xmi:id="ACe6g">
+            <specification xmi:type="uml:LiteralString" xmi:id="ACe6gs" value="否"/>
+          </guard>
+        </edge>
+        <edge xmi:type="uml:ControlFlow" xmi:id="ACe7" source="AC_d2" target="AC_a5">
+          <guard xmi:type="uml:Constraint" xmi:id="ACe7g">
+            <specification xmi:type="uml:LiteralString" xmi:id="ACe7gs" value="否"/>
+          </guard>
+        </edge>
+        <edge xmi:type="uml:ControlFlow" xmi:id="ACe8" source="AC_a5" target="AC_f1"/>
+        <edge xmi:type="uml:ControlFlow" xmi:id="ACe9" source="AC_d2" target="AC_a6">
+          <guard xmi:type="uml:Constraint" xmi:id="ACe9g">
+            <specification xmi:type="uml:LiteralString" xmi:id="ACe9gs" value="是"/>
+          </guard>
+        </edge>
+        <edge xmi:type="uml:ControlFlow" xmi:id="ACe10" source="AC_a6" target="AC_a7"/>
+        <edge xmi:type="uml:ControlFlow" xmi:id="ACe11" source="AC_a7" target="AC_d3"/>
+        <edge xmi:type="uml:ControlFlow" xmi:id="ACe12" source="AC_d3" target="AC_a8">
+          <guard xmi:type="uml:Constraint" xmi:id="ACe12g">
+            <specification xmi:type="uml:LiteralString" xmi:id="ACe12gs" value="驳回"/>
+          </guard>
+        </edge>
+        <edge xmi:type="uml:ControlFlow" xmi:id="ACe13" source="AC_a8" target="AC_f1"/>
+        <edge xmi:type="uml:ControlFlow" xmi:id="ACe14" source="AC_d3" target="AC_a9">
+          <guard xmi:type="uml:Constraint" xmi:id="ACe14g">
+            <specification xmi:type="uml:LiteralString" xmi:id="ACe14gs" value="通过"/>
+          </guard>
+        </edge>
+        <edge xmi:type="uml:ControlFlow" xmi:id="ACe15" source="AC_a9" target="AC_d4"/>
+        <edge xmi:type="uml:ControlFlow" xmi:id="ACe16" source="AC_d4" target="AC_a10">
+          <guard xmi:type="uml:Constraint" xmi:id="ACe16g">
+            <specification xmi:type="uml:LiteralString" xmi:id="ACe16gs" value="否(超时)"/>
+          </guard>
+        </edge>
+        <edge xmi:type="uml:ControlFlow" xmi:id="ACe17" source="AC_a10" target="AC_f1"/>
+        <edge xmi:type="uml:ControlFlow" xmi:id="ACe18" source="AC_d4" target="AC_a11">
+          <guard xmi:type="uml:Constraint" xmi:id="ACe18g">
+            <specification xmi:type="uml:LiteralString" xmi:id="ACe18gs" value="是"/>
+          </guard>
+        </edge>
+        <edge xmi:type="uml:ControlFlow" xmi:id="ACe19" source="AC_a11" target="AC_d5"/>
+        <edge xmi:type="uml:ControlFlow" xmi:id="ACe20" source="AC_d5" target="AC_a12">
+          <guard xmi:type="uml:Constraint" xmi:id="ACe20g">
+            <specification xmi:type="uml:LiteralString" xmi:id="ACe20gs" value="否(逾期)"/>
+          </guard>
+        </edge>
+        <edge xmi:type="uml:ControlFlow" xmi:id="ACe21" source="AC_a12" target="AC_a13"/>
+        <edge xmi:type="uml:ControlFlow" xmi:id="ACe22" source="AC_a13" target="AC_a14"/>
+        <edge xmi:type="uml:ControlFlow" xmi:id="ACe23" source="AC_d5" target="AC_a14">
+          <guard xmi:type="uml:Constraint" xmi:id="ACe23g">
+            <specification xmi:type="uml:LiteralString" xmi:id="ACe23gs" value="是"/>
+          </guard>
+        </edge>
+        <edge xmi:type="uml:ControlFlow" xmi:id="ACe24" source="AC_a14" target="AC_f2"/>
+      </packagedElement>
+    </packagedElement>
+  </uml:Model>
+</xmi:XMI>

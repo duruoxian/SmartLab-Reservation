@@ -11,6 +11,8 @@ qt_add_executable(SmartLab WIN32
     src/main.cpp
     src/ApiClient.h src/ApiClient.cpp
     src/UserViewModel.h src/UserViewModel.cpp
+    src/EquipmentViewModel.h src/EquipmentViewModel.cpp
+    src/ReservationViewModel.h src/ReservationViewModel.cpp
 )
 target_link_libraries(SmartLab PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Network)
 

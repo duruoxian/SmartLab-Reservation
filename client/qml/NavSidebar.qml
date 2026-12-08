@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls.Material
 import QtQuick.Layouts
 import SmartLab.ui
 
@@ -14,7 +15,6 @@ Rectangle {
     property string currentPage: "home"
     property string userName: ""
     property string roleLabel: ""
-    property bool busy: false
 
     signal navigate(string key)
     signal logoutRequested()
@@ -230,7 +230,6 @@ Rectangle {
             text: "退出登录"
             Layout.fillWidth: true
             implicitHeight: 38
-            enabled: !sidebar.busy
             contentItem: Label {
                 text: "退出登录"
                 horizontalAlignment: Text.AlignHCenter
@@ -241,16 +240,14 @@ Rectangle {
             }
             background: Rectangle {
                 radius: Theme.radius
-                color: sidebar.busy ? Qt.rgba(1, 1, 1, 0.06)
-                                    : logoutHover.containsMouse ? Qt.rgba(1, 1, 1, 0.18)
-                                                                : Qt.rgba(1, 1, 1, 0.10)
+                color: logoutHover.containsMouse ? Qt.rgba(1, 1, 1, 0.18)
+                                                 : Qt.rgba(1, 1, 1, 0.10)
                 border.color: Qt.rgba(1, 1, 1, 0.22)
             }
             MouseArea {
                 id: logoutHover
                 anchors.fill: parent
                 hoverEnabled: true
-                enabled: !sidebar.busy
                 cursorShape: Qt.PointingHandCursor
                 onClicked: sidebar.logoutRequested()
             }

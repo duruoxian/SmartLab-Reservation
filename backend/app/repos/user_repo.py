@@ -36,8 +36,11 @@ def remove_idle_sessions(db: Session, user_id: int, cutoff: int) -> None:
 
 def record_operation(
     db: Session, action: str, result: str, now: int, *,
-    actor_id: int | None = None, target_id: int | None = None,
+    actor_id: int | None = None, target_user_id: int | None = None,
+    target_type: str | None = None, target_id: str | None = None,
+    detail: str | None = None, source_ip: str | None = None,
 ) -> None:
     db.add(OperationLog(
-        actor_id=actor_id, target_user_id=target_id, action=action, result=result, created_at=now,
+        actor_id=actor_id, target_user_id=target_user_id, action=action, result=result, created_at=now,
+        target_type=target_type, target_id=target_id, detail=detail, source_ip=source_ip,
     ))

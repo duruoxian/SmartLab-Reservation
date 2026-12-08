@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Path, Query, Request
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -79,5 +79,5 @@ def list_users(
 
 
 @router.put("/admin/users/{user_id}/role")
-def update_role(user_id: int, form: RoleUpdate, admin: AdminUser, db: Db):
+def update_role(user_id: Annotated[int, Path(ge=1, le=(1 << 63) - 1)], form: RoleUpdate, admin: AdminUser, db: Db):
     return response(service.change_role(db, admin.id, user_id, form.role), "角色已更新")

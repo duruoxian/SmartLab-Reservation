@@ -14,9 +14,14 @@ bool validPhone(const QString &value) {
     static const QRegularExpression pattern(QStringLiteral("^1[3-9][0-9]{9}$"));
     return pattern.match(value.trimmed()).hasMatch();
 }
-}
+}  // namespace
 
-UserViewModel::UserViewModel(QUrl address, QObject *parent) : QObject(parent), api_(std::move(address)) {}
+UserViewModel::UserViewModel(ApiClient *api, QObject *parent) : QObject(parent), api_(api) {
+    connect(api_, &ApiClient::sessionExpired, this, [this](const QString &reason) {
+        clearSession();
+        setMessage(reason.isEmpty() ? QStringLiteral("登录状态已失效，请重新登录。") : reason, true);
+    });
+}
 
 void UserViewModel::setMessage(const QString &message, bool error) {
     message_ = message;
@@ -34,32 +39,43 @@ void UserViewModel::setUser(const QJsonValue &data) {
 }
 
 void UserViewModel::clearSession() {
-    api_.setToken({});
+    api_->clearSessionAndAbort();
+    activeSubmissions_.clear();
+    loadingProfile_ = false;
+    loadingAccounts_ = false;
+    ++profileSeq_;
+    ++accountsSeq_;
     accounts_.clear();
     page_ = 1;
     hasMore_ = false;
+    emit busyChanged();
     emit accountsChanged();
     setUser({});
 }
 
-void UserViewModel::request(const QByteArray &method, const QString &path, const QJsonObject &body,
-                            bool authenticated, ApiClient::Callback callback) {
-    if (busy_)
+void UserViewModel::handleError(const ApiResult &result) {
+    if (result.aborted)
         return;
-    busy_ = true;
+    const auto retry = result.data.toObject().value("retry_after").toInt();
+    setMessage(retry > 0 ? result.message + QStringLiteral("，约 %1 分钟后可重试。").arg((retry + 59) / 60)
+                         : result.message, true);
+}
+
+void UserViewModel::submitRequest(const QString &opKey, const QByteArray &method, const QString &path,
+                                  const QJsonObject &body, bool authenticated, ApiClient::Callback callback) {
+    if (activeSubmissions_.contains(opKey))
+        return;
+    activeSubmissions_.insert(opKey);
     emit busyChanged();
     clearMessage();
-    api_.send(method, path, body, authenticated,
-              [this, authenticated, callback = std::move(callback)](const ApiResult &result) {
-        busy_ = false;
+    api_->send(method, path, body, authenticated,
+               [this, opKey, callback = std::move(callback)](const ApiResult &result) {
+        activeSubmissions_.remove(opKey);
         emit busyChanged();
+        if (result.aborted)
+            return;
         if (!result.ok()) {
-            if (authenticated && (result.code == 401 ||
-                (result.code == 403 && result.message.contains(QStringLiteral("账号已被禁用")))))
-                clearSession();
-            const auto retry = result.data.toObject().value("retry_after").toInt();
-            setMessage(retry > 0 ? result.message + QStringLiteral("，约 %1 分钟后可重试。").arg((retry + 59) / 60)
-                                 : result.message, true);
+            handleError(result);
             return;
         }
         callback(result);
@@ -80,7 +96,16 @@ bool UserViewModel::passwordConfirmed(const QString &password, const QString &co
 }
 
 void UserViewModel::loadRoles() {
-    request("GET", "/api/auth/roles", {}, false, [this](const ApiResult &result) {
+    const quint64 seq = ++rolesSeq_;
+    loadingRoles_ = true;
+    api_->send("GET", "/api/auth/roles", {}, false, [this, seq](const ApiResult &result) {
+        if (seq != rolesSeq_)
+            return;
+        loadingRoles_ = false;
+        if (!result.ok()) {
+            handleError(result);
+            return;
+        }
         roles_ = result.data.toArray().toVariantList();
         emit rolesChanged();
     });
@@ -91,10 +116,10 @@ void UserViewModel::login(const QString &userNo, const QString &password) {
         setMessage(QStringLiteral("请输入 8 至 12 位学号或工号及密码。"), true);
         return;
     }
-    request("POST", "/api/auth/login", {{"user_no", userNo}, {"password", password}}, false,
-            [this](const ApiResult &result) {
+    submitRequest(QStringLiteral("login"), "POST", "/api/auth/login", {{"user_no", userNo}, {"password", password}}, false,
+                  [this](const ApiResult &result) {
         const auto data = result.data.toObject();
-        api_.setToken(data.value("token").toString());
+        api_->setToken(data.value("token").toString());
         setUser(data.value("user"));
     });
 }
@@ -108,7 +133,7 @@ void UserViewModel::registerAccount(const QVariantMap &form, const QString &conf
     }
     if (!passwordConfirmed(form.value("password").toString(), confirmation))
         return;
-    request("POST", "/api/auth/register", QJsonObject::fromVariantMap(form), false, [this](const ApiResult &result) {
+    submitRequest(QStringLiteral("register"), "POST", "/api/auth/register", QJsonObject::fromVariantMap(form), false, [this](const ApiResult &result) {
         const auto data = result.data.toObject();
         emit registered(data.value("user").toObject().value("user_no").toString());
         setMessage(QStringLiteral("注册成功，请使用新账号登录。"));
@@ -124,15 +149,28 @@ void UserViewModel::resetPassword(const QVariantMap &form, const QString &confir
     }
     if (!passwordConfirmed(form.value("new_password").toString(), confirmation))
         return;
-    request("POST", "/api/auth/reset-password", QJsonObject::fromVariantMap(form), false,
-            [this, userNo = form.value("user_no").toString()](const ApiResult &result) {
+    submitRequest(QStringLiteral("reset_password"), "POST", "/api/auth/reset-password", QJsonObject::fromVariantMap(form), false,
+                  [this, userNo = form.value("user_no").toString()](const ApiResult &result) {
         emit passwordReset(userNo);
         setMessage(result.message);
     });
 }
 
 void UserViewModel::refreshProfile() {
-    request("GET", "/api/users/me", {}, true, [this](const ApiResult &result) { setUser(result.data); });
+    const quint64 seq = ++profileSeq_;
+    loadingProfile_ = true;
+    emit busyChanged();
+    api_->send("GET", "/api/users/me", {}, true, [this, seq](const ApiResult &result) {
+        if (seq != profileSeq_)
+            return;
+        loadingProfile_ = false;
+        emit busyChanged();
+        if (!result.ok()) {
+            handleError(result);
+            return;
+        }
+        setUser(result.data);
+    });
 }
 
 void UserViewModel::updateProfile(const QVariantMap &form) {
@@ -141,7 +179,7 @@ void UserViewModel::updateProfile(const QVariantMap &form) {
         setMessage(QStringLiteral("请填写学院、专业和有效的预留手机号。"), true);
         return;
     }
-    request("PUT", "/api/users/me", QJsonObject::fromVariantMap(form), true, [this](const ApiResult &result) {
+    submitRequest(QStringLiteral("update_profile"), "PUT", "/api/users/me", QJsonObject::fromVariantMap(form), true, [this](const ApiResult &result) {
         setUser(result.data);
         setMessage(result.message);
     });
@@ -150,25 +188,44 @@ void UserViewModel::updateProfile(const QVariantMap &form) {
 void UserViewModel::changePassword(const QString &current, const QString &password, const QString &confirmation) {
     if (!passwordConfirmed(password, confirmation))
         return;
-    request("PUT", "/api/users/me/password", {{"current_password", current}, {"new_password", password}}, true,
-            [this](const ApiResult &result) { clearSession(); setMessage(result.message); });
+    submitRequest(QStringLiteral("change_password"), "PUT", "/api/users/me/password", {{"current_password", current}, {"new_password", password}}, true,
+                  [this](const ApiResult &result) {
+        clearSession();
+        setMessage(result.message);
+    });
 }
 
 void UserViewModel::renewRecoveryCode(const QString &current) {
-    request("POST", "/api/users/me/recovery-code", {{"current_password", current}}, true,
-            [this](const ApiResult &result) { emit recoveryCodeReady(result.data.toObject().value("recovery_code").toString()); });
+    submitRequest(QStringLiteral("renew_recovery_code"), "POST", "/api/users/me/recovery-code", {{"current_password", current}}, true,
+                  [this](const ApiResult &result) {
+        emit recoveryCodeReady(result.data.toObject().value("recovery_code").toString());
+    });
 }
 
 void UserViewModel::logout() {
-    request("POST", "/api/auth/logout", {}, true, [this](const ApiResult &) { clearSession(); });
+    const QString oldToken = api_->token();
+    clearSession();
+    clearMessage();
+    api_->sendLogout(oldToken);
 }
 
 void UserViewModel::loadAccounts(const QString &keyword, int page) {
+    const quint64 seq = ++accountsSeq_;
+    loadingAccounts_ = true;
+    emit busyChanged();
     QUrlQuery query;
     query.addQueryItem("keyword", keyword.trimmed());
     query.addQueryItem("page", QString::number(page));
-    request("GET", "/api/admin/users?" + query.toString(QUrl::FullyEncoded), {}, true,
-            [this](const ApiResult &result) {
+    api_->send("GET", "/api/admin/users?" + query.toString(QUrl::FullyEncoded), {}, true,
+               [this, seq](const ApiResult &result) {
+        if (seq != accountsSeq_)
+            return;
+        loadingAccounts_ = false;
+        emit busyChanged();
+        if (!result.ok()) {
+            handleError(result);
+            return;
+        }
         const auto data = result.data.toObject();
         accounts_ = data.value("items").toArray().toVariantList();
         page_ = data.value("page").toInt(1);
@@ -178,8 +235,8 @@ void UserViewModel::loadAccounts(const QString &keyword, int page) {
 }
 
 void UserViewModel::changeRole(int id, const QString &role) {
-    request("PUT", QStringLiteral("/api/admin/users/%1/role").arg(id), {{"role", role}}, true,
-            [this, id](const ApiResult &result) {
+    submitRequest(QStringLiteral("change_role:%1").arg(id), "PUT", QStringLiteral("/api/admin/users/%1/role").arg(id), {{"role", role}}, true,
+                  [this, id](const ApiResult &result) {
         for (auto &item : accounts_) {
             if (item.toMap().value("id").toInt() == id) {
                 item = result.data.toObject().toVariantMap();

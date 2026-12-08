@@ -12,17 +12,23 @@ from sqlalchemy import case, update
 from sqlalchemy.orm import Session
 
 from app.core.config import JWT_ALGORITHM, JWT_EXPIRE_SECONDS, JWT_SECRET, PBKDF2_ITERATIONS, SALT_BYTES
-from app.core.database import get_db
-from app.core.exceptions import forbidden, unauthorized
+from app.core.database import begin_write, get_db
+from app.core.exceptions import ApiError, forbidden, unauthorized
 from app.models.entities import AuthSession, User
+from app.models.enums import AccountStatus, ReasonCode
 from app.repos.user_repo import record_operation
 
 _bearer = HTTPBearer(auto_error=False)
 TOKEN_HEADER = "X-SmartLab-Token"
-ROLE_NAMES = {"student": "学生", "teacher": "教师", "admin": "管理员"}
 ADMIN = "admin"
 TEACHER = "teacher"
 STUDENT = "student"
+ACCOUNT_DISABLED_MESSAGE = "账号已被禁用，请联系管理员"
+
+
+def account_disabled() -> ApiError:
+    """禁用账号统一返回 403，并在 data 中携带机器可读原因，供客户端据此清理本地会话。"""
+    return ApiError(403, ACCOUNT_DISABLED_MESSAGE, {"reason": ReasonCode.ACCOUNT_DISABLED.value})
 
 
 def hash_password(password: str) -> str:
@@ -72,12 +78,14 @@ def get_current_user(
         raise unauthorized()
     payload = decode_token(cred.credentials)
     now = int(time.time())
+    begin_write(db)
     user = db.get(User, payload["user_id"])
     if user is None:
         raise unauthorized("登录已失效，请重新登录")
-    if user.status != "启用":
-        raise forbidden("账号已被禁用，请联系管理员")
+    if user.status != AccountStatus.ENABLED:
+        raise account_disabled()
 
+    # Permission checks use the current account row rather than the role in the JWT.
     update_result = db.execute(
         update(AuthSession)
         .where(
@@ -91,13 +99,8 @@ def get_current_user(
     )
     if update_result.rowcount != 1:
         raise unauthorized("登录已失效，请重新登录")
+    # 活动时间更新在此显式提交；后续业务的事务由对应 Service 负责。
     db.commit()
-    # Permission checks use the current account row rather than the role in the JWT.
-    db.refresh(user)
-    if user.status != "启用":
-        raise forbidden("账号已被禁用，请联系管理员")
-    db.commit()
-
     request.state.session_id = payload["sid"]
     request.state.next_token = create_token(user.id, user.role, payload["sid"], now)
     return user
@@ -105,11 +108,14 @@ def get_current_user(
 
 def require_roles(*roles: str):
     def dependency(
+        request: Request,
         user: User = Depends(get_current_user),
         db: Session = Depends(get_db),
     ) -> User:
         if user.role not in roles:
-            record_operation(db, "permission_denied", ",".join(roles), int(time.time()), actor_id=user.id)
+            begin_write(db)
+            record_operation(db, "permission_denied", ",".join(roles), int(time.time()), actor_id=user.id,
+                             source_ip=request.client.host if request.client else None)
             db.commit()
             raise forbidden()
         return user

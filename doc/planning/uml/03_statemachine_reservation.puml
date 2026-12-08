@@ -1,0 +1,29 @@
+@startuml 03_statemachine_reservation
+' 智约系统预约状态机图 v1.0 — 枚举与 ck_res_status 一致
+[*] --> pending : 提交申请\n[未冻结且槽可用]
+
+pending --> approved : 审批通过\n/ 写审批记录(approve), 通知
+pending --> rejected : 审批驳回 [意见非空]\n/ 释放槽, 通知
+pending --> cancelled : 申请人取消\n/ 释放槽
+
+approved --> in_use : 签到\n/ 写 checked_in_at, custody(in_use)
+approved --> violated : 超时未签到\n/ 违约 no_show, 释放槽
+approved --> cancelled : 申请人取消\n/ 释放槽
+
+in_use --> completed : 归还\n/ 写 returned_at/by, 释放设备
+in_use --> violated : 逾期未还\n/ 违约 late_return, 占用转 overdue
+
+violated --> completed : 管理员补办归还\n/ 释放设备
+
+rejected --> [*]
+cancelled --> [*]
+completed --> [*]
+
+pending : 待审批
+approved : 已通过
+in_use : 使用中
+completed : 已完成（终态）
+rejected : 已驳回（终态）
+cancelled : 已取消（终态）
+violated : 已违约（可转 completed）
+@enduml

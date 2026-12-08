@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls.Material
 import QtQuick.Layouts
 import SmartLab.ui
 
@@ -33,10 +34,10 @@ ApplicationWindow {
     // section 用于侧栏分组标题；ready=false 表示模块尚未接入，展示规划占位。
     readonly property var pageRegistry: [
         { key: "home",               title: "首页",       page: "",    roles: ["student", "teacher", "admin"], ready: true,  section: "功能" },
-        { key: "equipment",          title: "设备浏览",   page: "F03", roles: ["student", "teacher", "admin"], ready: false, module: "M02", section: "功能" },
-        { key: "equipmentDetail",    title: "设备详情",   page: "F04", roles: ["student", "teacher", "admin"], ready: false, module: "M02", nav: false },
-        { key: "reservationCreate",  title: "预约申请",   page: "F05", roles: ["student", "teacher", "admin"], ready: false, module: "M03", nav: false },
-        { key: "myReservations",     title: "我的预约",   page: "F06", roles: ["student", "teacher", "admin"], ready: false, module: "M03", section: "功能" },
+        { key: "equipment",          title: "设备浏览",   page: "F03", roles: ["student", "teacher", "admin"], ready: true,  module: "M02", section: "功能" },
+        { key: "equipmentDetail",    title: "设备详情",   page: "F04", roles: ["student", "teacher", "admin"], ready: true,  module: "M02", nav: false },
+        { key: "reservationCreate",  title: "预约申请",   page: "F05", roles: ["student", "teacher", "admin"], ready: true,  module: "M03", nav: false },
+        { key: "myReservations",     title: "我的预约",   page: "F06", roles: ["student", "teacher", "admin"], ready: true,  module: "M03", section: "功能" },
         { key: "notifications",      title: "消息中心",   page: "F08", roles: ["student", "teacher", "admin"], ready: false, module: "M05", section: "功能" },
         { key: "profile",            title: "个人中心",   page: "F02", roles: ["student", "teacher", "admin"], ready: true,  section: "功能" },
         { key: "approval",           title: "审批工作台", page: "F07", roles: ["admin"], ready: false, module: "M04", section: "管理" },
@@ -46,6 +47,7 @@ ApplicationWindow {
     ]
 
     property string page: "home"
+    property int selectedEquipmentId: 0
 
     function pageEntry(key) {
         for (let i = 0; i < pageRegistry.length; ++i)
@@ -65,6 +67,11 @@ ApplicationWindow {
         if (key === "profile")
             viewModel.refreshProfile()
         window.page = key
+    }
+
+    function openEquipmentDetail(equipmentId) {
+        window.selectedEquipmentId = equipmentId
+        window.navigate("equipmentDetail")
     }
 
     readonly property var pageComponents: ({
@@ -208,7 +215,6 @@ ApplicationWindow {
                 currentPage: window.page
                 userName: viewModel.user.name || ""
                 roleLabel: window.roleNames[viewModel.user.role] || ""
-                busy: viewModel.busy
                 onNavigate: function (key) { window.navigate(key) }
                 onLogoutRequested: viewModel.logout()
             }
@@ -358,9 +364,22 @@ ApplicationWindow {
     Component { id: homeComponent; HomePage { onNavigate: function (key) { window.navigate(key) } } }
     Component { id: profileComponent; ProfilePage {} }
     Component { id: rolesComponent; RolePage {} }
-    Component { id: equipmentComponent; EquipmentPage {} }
-    Component { id: equipmentDetailComponent; EquipmentDetailPage {} }
-    Component { id: reservationCreateComponent; ReservationCreatePage {} }
+    Component { id: equipmentComponent; EquipmentPage { onOpenDetail: function (id) { window.openEquipmentDetail(id) } } }
+    Component {
+        id: equipmentDetailComponent
+        EquipmentDetailPage {
+            equipmentId: window.selectedEquipmentId
+            onBackRequested: window.navigate("equipment")
+            onCreateReservationRequested: window.navigate("reservationCreate")
+        }
+    }
+    Component {
+        id: reservationCreateComponent
+        ReservationCreatePage {
+            onBackRequested: window.navigate("equipmentDetail")
+            onSubmitSucceeded: window.navigate("myReservations")
+        }
+    }
     Component { id: myReservationsComponent; MyReservationsPage {} }
     Component { id: approvalComponent; ApprovalPage {} }
     Component { id: notificationsComponent; NotificationPage {} }

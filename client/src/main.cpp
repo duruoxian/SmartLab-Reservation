@@ -1,11 +1,25 @@
+#include "ApiClient.h"
+#include "EquipmentViewModel.h"
+#include "ReservationViewModel.h"
 #include "UserViewModel.h"
 
 #include <QCommandLineOption>
 #include <QCommandLineParser>
 #include <QGuiApplication>
+#include <QHostAddress>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
+
+namespace {
+bool isLoopbackHost(const QString &host) {
+    const QString lower = host.trimmed().toLower();
+    if (lower == QStringLiteral("localhost"))
+        return true;
+    QHostAddress addr;
+    return addr.setAddress(lower) && addr.isLoopback();
+}
+}  // namespace
 
 int main(int argc, char **argv) {
     QGuiApplication app(argc, argv);
@@ -18,18 +32,40 @@ int main(int argc, char **argv) {
     parser.addHelpOption();
     parser.addVersionOption();
     QCommandLineOption apiUrl("api-url", QStringLiteral("API 服务地址"), "url", "http://127.0.0.1:8765");
+    QCommandLineOption allowInsecure("allow-insecure", QStringLiteral("允许对非本机回环地址使用明文 HTTP"));
     parser.addOption(apiUrl);
+    parser.addOption(allowInsecure);
     parser.process(app);
+
     const QUrl address(parser.value(apiUrl));
     if (!address.isValid() || address.host().isEmpty() || !address.userInfo().isEmpty() ||
             (address.scheme() != "https" && address.scheme() != "http")) {
         qCritical("Invalid --api-url.");
         return 2;
     }
+    if (address.scheme() == "http" && !isLoopbackHost(address.host()) && !parser.isSet(allowInsecure)) {
+        qCritical("Refusing insecure HTTP for non-loopback host '%s'. Use https:// or pass --allow-insecure.",
+                  qUtf8Printable(address.host()));
+        return 2;
+    }
 
-    UserViewModel userViewModel(address);
+    ApiClient apiClient(address);
+    UserViewModel userViewModel(&apiClient);
+    EquipmentViewModel equipmentViewModel(&apiClient);
+    ReservationViewModel reservationViewModel(&apiClient);
+    QObject::connect(&userViewModel, &UserViewModel::userChanged, &equipmentViewModel, [&]() {
+        if (!userViewModel.loggedIn())
+            equipmentViewModel.reset();
+    });
+    QObject::connect(&userViewModel, &UserViewModel::userChanged, &reservationViewModel, [&]() {
+        if (!userViewModel.loggedIn())
+            reservationViewModel.reset();
+    });
+
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("viewModel", &userViewModel);
+    engine.rootContext()->setContextProperty("equipmentViewModel", &equipmentViewModel);
+    engine.rootContext()->setContextProperty("reservationViewModel", &reservationViewModel);
     engine.load(QUrl(QStringLiteral("qrc:/SmartLab/ui/qml/Main.qml")));
     if (engine.rootObjects().isEmpty())
         return 1;

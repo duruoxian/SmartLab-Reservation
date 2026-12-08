@@ -1,0 +1,64 @@
+@startuml 02_activity_reservation
+' 智约系统预约全流程活动图 v1.0 — 与业务流建模.md B02–B05 同步
+start
+:浏览设备与可约时段;
+:选择 30 分钟槽时段，填写用途;
+:提交申请（携带幂等键 request_key）;
+if (申请人是否被冻结?) then (是)
+  :拒绝提交，返回冻结截止时间;
+  stop
+else (否)
+endif
+if (设备可约且时段槽未被占用?) then (否)
+  :拒绝提交（409 冲突）;
+  stop
+else (是)
+endif
+:创建预约 status=pending;
+:写入全部 30 分钟占用槽 t_res_slot;
+:通知管理员待审;
+if (管理员审批) then (驳回)
+  :写审批记录(approve/reject 中 reject)，
+  驳回意见必填;
+  :pending → rejected;
+  :释放占用槽;
+  :通知申请人;
+  stop
+else (通过)
+  :写审批记录(approve);
+  :pending → approved;
+  :通知申请人;
+endif
+if (申请人取消?) then (是)
+  :approved → cancelled;
+  :释放占用槽;
+  stop
+else (否)
+endif
+if (时段超时前签到?) then (否)
+  :调度器判定超时未签到;
+  :approved → violated;
+  :写违约 no_show（open）;
+  :释放占用槽;
+  :违约计数 +1，达阈值则冻结;
+  stop
+else (是)
+endif
+:签到，写 checked_in_at;
+:approved → in_use;
+:设备占用 custody(in_use);
+if (结束时刻前归还?) then (否)
+  :调度器判定逾期未还;
+  :in_use → violated;
+  :写违约 late_return（open）;
+  :设备占用转 overdue;
+  :违约计数 +1，达阈值则冻结;
+  :管理员补办归还;
+else (是)
+endif
+:归还，写 returned_at/by;
+:in_use → completed;
+:释放设备占用;
+:管理员处置违约记录 open → resolved;
+stop
+@enduml

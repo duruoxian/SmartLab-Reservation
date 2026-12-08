@@ -113,7 +113,7 @@ ScrollView {
                 objectName: "profileSave"
                 variant: "filled"
                 text: "保存资料"
-                enabled: !viewModel.busy
+                enabled: !viewModel.submitting
                 onClicked: viewModel.updateProfile({college: college.text, major: major.text, phone: phone.text})
             }
         }
@@ -143,13 +143,13 @@ ScrollView {
                     objectName: "profileChangePassword"
                     variant: "filled"
                     text: "修改密码"
-                    enabled: !viewModel.busy && currentPassword.text.length > 0
+                    enabled: !viewModel.submitting && currentPassword.text.length > 0
                     onClicked: viewModel.changePassword(currentPassword.text, newPassword.text, confirm.text)
                 }
                 AppButton {
                     variant: "tonal"
                     text: "生成新的恢复码"
-                    enabled: !viewModel.busy && currentPassword.text.length > 0
+                    enabled: !viewModel.submitting && currentPassword.text.length > 0
                     onClicked: viewModel.renewRecoveryCode(currentPassword.text)
                 }
             }

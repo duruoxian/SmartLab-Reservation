@@ -1,0 +1,111 @@
+@startuml 04_class_domain
+' 智约系统领域类图 v1.0 — 实体与 t_* 表对应，字段为关键子集
+hide empty members
+skinparam classAttributeIconSize 0
+
+class User <<t_user>> {
+  userNo : String
+  name : String
+  role : {student, teacher, admin}
+  phone : String
+  passwordHash : String
+  recoveryHash : String
+  failCount : Int
+  lockUntil : Long
+  violationCount : Int
+  frozenUntil : Long
+  status : {启用, 禁用}
+}
+class AuthSession <<t_auth_session>> {
+  sid : String
+  lastActivityAt : Long
+}
+class PasswordReset <<t_password_reset>> {
+  tokenHash : String
+  expiresAt : DateTime
+  usedAt : DateTime
+}
+class Dept <<t_dept>> {
+  deptCode : String
+  deptName : String
+}
+class Dict <<t_dict>> {
+  type : String
+  code : String
+  name : String
+}
+class Lab <<t_lab>> {
+  labCode : String
+  labName : String
+  location : String
+  isActive : Boolean
+}
+class LabOpenHour <<t_lab_open_hour>> {
+  weekday : Int
+  opensAt : Time
+  closesAt : Time
+}
+class Equipment <<t_equipment>> {
+  equipmentCode : String
+  equipmentName : String
+  model : String
+  categoryCode : String
+  status : {active, maintenance, disabled}
+}
+class Reservation <<t_reservation>> {
+  reservationNo : String
+  requestKey : String
+  startAt : DateTime
+  endAt : DateTime
+  purpose : String
+  status : {pending, approved, rejected, in_use, completed, cancelled, violated}
+  checkedInAt : DateTime
+  returnedAt : DateTime
+}
+class ResSlot <<t_res_slot>> {
+  slotStart : DateTime
+}
+class EquipmentCustody <<t_equipment_custody>> {
+  holdReason : {in_use, overdue, admin_pending}
+  heldAt : DateTime
+}
+class ApprovalLog <<t_approval_log>> {
+  decision : {approve, reject}
+  opinion : String
+  decidedAt : DateTime
+}
+class Violation <<t_violation>> {
+  violationType : {no_show, late_return}
+  status : {open, resolved}
+  occurredAt : DateTime
+}
+class NotificationEvent <<t_notification_event>> {
+  type : String
+  payload : JSON
+}
+class Notification <<t_notification>> {
+  readAt : DateTime
+}
+class OperationLog <<t_operation_log>> {
+  action : String
+  createdAt : Long
+}
+
+User "1" --> "*" AuthSession
+User "1" --> "*" PasswordReset
+Dept "0..1" <-- User
+Dept "0..1" <-- Lab
+Lab "1" *-- "*" LabOpenHour
+Lab "1" o-- "*" Equipment
+Equipment "1" --> "0..1" EquipmentCustody
+User "1" --> "*" Reservation : 申请
+Equipment "1" --> "*" Reservation
+Reservation "1" *-- "*" ResSlot
+Reservation "1" --> "0..1" ApprovalLog
+User "1" --> "*" ApprovalLog : 审批
+Reservation "1" --> "*" Violation
+User "1" --> "*" EquipmentCustody : 持有
+User "1" --> "*" Notification
+NotificationEvent "1" *-- "*" Notification
+User "1" --> "*" OperationLog
+@enduml

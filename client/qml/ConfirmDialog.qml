@@ -3,12 +3,16 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import SmartLab.ui
 
-// 通用确认对话框：自绘卡片（标题 / 说明 / 取消 + 确认），danger 时确认按钮为浅红。
+// 通用确认对话框：自绘卡片（标题 / 说明 / 可选输入 / 取消 + 确认），danger 时确认按钮为浅红。
 Dialog {
     id: dialog
 
     property string message: ""
     property bool danger: false
+    // 可选原因输入：inputVisible 打开后经 inputText 读取内容。
+    property bool inputVisible: false
+    property alias inputText: inputField.text
+    property string inputPlaceholder: ""
     signal confirmed()
 
     anchors.centerIn: parent
@@ -55,16 +59,42 @@ Dialog {
 
         Label {
             Layout.margins: 20
+            Layout.bottomMargin: dialog.inputVisible ? 0 : 4
             Layout.fillWidth: true
+            visible: dialog.message.length > 0
             text: dialog.message
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             color: dialog.danger ? Theme.dangerForeground : Theme.textSecondary
         }
 
+        TextField {
+            id: inputField
+            objectName: "confirmInput"
+            Layout.leftMargin: 20
+            Layout.rightMargin: 20
+            Layout.topMargin: 14
+            Layout.fillWidth: true
+            visible: dialog.inputVisible
+            maximumLength: 200
+            placeholderText: dialog.inputPlaceholder
+            placeholderTextColor: Theme.inputPlaceholder
+            color: Theme.inputText
+            font.pixelSize: 14
+            selectByMouse: true
+            Accessible.name: dialog.inputPlaceholder
+
+            background: Rectangle {
+                radius: Theme.radius
+                color: Theme.surfaceSunken
+                border.color: inputField.activeFocus ? Theme.primaryFocus : Theme.divider
+                border.width: 1
+            }
+        }
+
         RowLayout {
             Layout.margins: 20
-            Layout.topMargin: 4
+            Layout.topMargin: dialog.inputVisible ? 14 : 4
             Layout.alignment: Qt.AlignRight
             spacing: 8
 
