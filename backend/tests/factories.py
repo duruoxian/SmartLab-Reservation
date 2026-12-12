@@ -98,7 +98,8 @@ def make_slot(reservation_id: int, equipment_id: int, user_id: int, slot_start: 
 
 
 def make_custody(equipment_id: int, reservation_id: int, user_id: int,
-                 hold_reason: str = CustodyHoldReason.IN_USE.value) -> None:
+                 hold_reason: str = CustodyHoldReason.IN_USE.value,
+                 held_at: datetime | None = None) -> None:
     with SessionLocal.begin() as db:
         db.add(EquipmentCustody(equipment_id=equipment_id, reservation_id=reservation_id, user_id=user_id,
-                                hold_reason=hold_reason, held_at=utcnow()))
+                                hold_reason=hold_reason, held_at=held_at or utcnow()))

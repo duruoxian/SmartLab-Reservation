@@ -1,62 +1,96 @@
 pragma Singleton
 import QtQuick
 
-// 智约客户端统一视觉令牌。
-// 颜色与字号沿用原浅色青绿风格；页面不得再写颜色字面量，统一引用本单例。
+// 智约客户端统一视觉令牌：极简浅色管理后台。
+// 业务 QML 不得再写颜色字面量、渐变或阴影，统一引用本单例。
 QtObject {
-    // 背景 / 表面
-    readonly property color windowBackground: "#edf3f5"
-    readonly property color surface: "#ffffff"
-    readonly property color surfaceBorder: "#d9e5e8"
-    readonly property color surfaceHover: "#eef5f6"
-    readonly property color disabledSurface: "#e3eced"
+    // 画布与表面
+    readonly property color canvas: "#F7F8FA"
+    readonly property color surface: "#FFFFFF"
+    readonly property color surfaceMuted: "#F9FAFB"
+    readonly property color surfaceHover: "#F3F4F6"
+    readonly property color surfacePressed: "#E5E7EB"
+    readonly property color sidebar: "#FBFBFC"
+    readonly property color transparent: "transparent"
 
-    // 侧栏与品牌
-    readonly property color sidebar: "#13363c"
-    readonly property color sidebarGradientTop: "#1b4d54"
-    readonly property color sidebarGradientBottom: "#13363c"
-    readonly property color sidebarMuted: "#b7d8d3"
-    readonly property color sidebarBrand: "#d8eee9"
+    // 边框与分隔线
+    readonly property color border: "#E5E7EB"
+    readonly property color borderStrong: "#D1D5DB"
+    readonly property color divider: "#F0F1F3"
 
-    // 主色
-    readonly property color primary: "#13766a"
-    readonly property color primaryHover: "#0f6a5f"
-    readonly property color primaryPressed: "#0c5a51"
-    readonly property color primaryFocus: "#12796e"
-    readonly property color primaryChecked: "#12665d"
+    // 文字（四档层级）
+    readonly property color textPrimary: "#111827"
+    readonly property color textSecondary: "#4B5563"
+    readonly property color textTertiary: "#6B7280"
+    readonly property color textDisabled: "#9CA3AF"
+    readonly property color textOnPrimary: "#FFFFFF"
 
-    // 文字
-    readonly property color textPrimary: "#173440"
-    readonly property color textSecondary: "#40535e"
-    readonly property color textMuted: "#4a626d"
-    readonly property color textFaint: "#526b76"
-    readonly property color inputText: "#162e38"
-    readonly property color inputPlaceholder: "#6b7f89"
+    // 品牌主色
+    readonly property color primary: "#2563EB"
+    readonly property color primaryHover: "#1D4ED8"
+    readonly property color primaryPressed: "#1E40AF"
+    readonly property color primarySoft: "#EFF4FF"
+    readonly property color primarySoftHover: "#DBE7FE"
+    readonly property color primaryBorder: "#BFD4FE"
+    readonly property color focusRing: "#93B4FD"
 
-    // 状态
-    readonly property color successBackground: "#e4f4ec"
-    readonly property color successForeground: "#176449"
-    readonly property color dangerBackground: "#fff0ed"
-    readonly property color dangerForeground: "#9f3c2f"
-    readonly property color warningBackground: "#fdf5e6"
-    readonly property color warningForeground: "#9a6a1f"
-    readonly property color inputBorder: "#cad8de"
-    readonly property color inputBorderHover: "#a3c2bc"
+    // 语义色
+    readonly property color successFg: "#15803D"
+    readonly property color successBg: "#F0FDF4"
+    readonly property color successBorder: "#BBF7D0"
+    readonly property color successDot: "#22C55E"
+    readonly property color warningFg: "#B45309"
+    readonly property color warningBg: "#FFFBEB"
+    readonly property color warningBorder: "#FDE68A"
+    readonly property color warningDot: "#F59E0B"
+    readonly property color dangerFg: "#B91C1C"
+    readonly property color dangerBg: "#FEF2F2"
+    readonly property color dangerBorder: "#FECACA"
+    readonly property color dangerDot: "#EF4444"
+    readonly property color dangerSolid: "#DC2626"
+    readonly property color dangerSolidHover: "#B91C1C"
+    readonly property color neutralFg: "#4B5563"
+    readonly property color neutralBg: "#F3F4F6"
+    readonly property color neutralDot: "#9CA3AF"
+    readonly property color scrim: "#66111827"
 
-    // 表面
-    readonly property color surfaceSunken: "#f3f7f8"
-    readonly property color divider: "#e2eaed"
-
-    // 形状与字体
-    readonly property int radiusSmall: 5
-    readonly property int radius: 7
-    readonly property int radiusLarge: 12
-    readonly property int radiusPanel: 14
-    readonly property int fieldHeight: 43
+    // 字体
     readonly property string fontFamily: "Microsoft YaHei UI"
+    readonly property string fontMono: "Consolas"
+    readonly property int fontDisplay: 24
+    readonly property int fontPageTitle: 20
+    readonly property int fontSection: 15
     readonly property int fontBody: 14
+    readonly property int fontSmall: 13
+    readonly property int fontCaption: 12
+    readonly property int fontMicro: 11
+    readonly property real lineHeightBody: 1.45
 
-    // 主色低透明度底色（用于徽标、选中态等），不引入新的字面量
+    // 间距（4 / 8 体系）
+    readonly property int space1: 4
+    readonly property int space2: 8
+    readonly property int space3: 12
+    readonly property int space4: 16
+    readonly property int space5: 20
+    readonly property int space6: 24
+    readonly property int space8: 32
+
+    // 圆角
+    readonly property int radiusSm: 4
+    readonly property int radiusMd: 6
+    readonly property int radiusLg: 8
+    readonly property int radiusXl: 10
+
+    // 尺寸
+    readonly property int controlHeight: 36
+    readonly property int controlHeightSm: 30
+    readonly property int rowMinHeight: 56
+    readonly property int tableHeaderHeight: 36
+    readonly property int navItemHeight: 36
+    readonly property int sidebarWidth: 220
+    readonly property int contentMaxWidth: 1200
+    readonly property int dialogWidth: 420
+
     function tint(base, alpha) {
         return Qt.rgba(base.r, base.g, base.b, alpha)
     }

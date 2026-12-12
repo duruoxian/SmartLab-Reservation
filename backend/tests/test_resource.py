@@ -320,7 +320,8 @@ def test_sql_script_matches_orm_metadata():
             uniques.add((inline.group(1),))
         tables[name] = (columns, uniques)
     assert len(tables) == 16
-    for name in ("t_dept", "t_lab", "t_lab_open_hour", "t_equipment", "t_reservation", "t_res_slot", "t_equipment_custody"):
+    for name in ("t_dept", "t_lab", "t_lab_open_hour", "t_equipment", "t_reservation", "t_res_slot",
+                 "t_equipment_custody", "t_approval_log", "t_violation"):
         table = Base.metadata.tables[name]
         columns, uniques = tables[name]
         assert set(table.columns.keys()) == columns, name
@@ -333,6 +334,34 @@ def test_sql_script_matches_orm_metadata():
     assert re.findall(r"\('(\w+)', '(\w+)', '([^']+)', (\d+)\)", seed_sql) == [
         (dict_type, code, dict_name, str(order)) for dict_type, code, dict_name, order in DICT_SEED
     ]
+
+
+def test_approval_and_violation_tables_match_sql_metadata():
+    """M04：t_approval_log / t_violation 的列、唯一键、索引与 CHECK 约束在 SQL 与 ORM 两侧一致。"""
+    sql = SQL_PATH.read_text(encoding="utf-8")
+    approval = re.search(r"CREATE TABLE t_approval_log \((.*?)\n\) ENGINE", sql, re.S)
+    violation = re.search(r"CREATE TABLE t_violation \((.*?)\n\) ENGINE", sql, re.S)
+    assert approval and violation, "SQL 脚本缺少审批/违约表"
+    approval_body, violation_body = approval.group(1), violation.group(1)
+    approval_table = Base.metadata.tables["t_approval_log"]
+    violation_table = Base.metadata.tables["t_violation"]
+    assert set(approval_table.columns.keys()) == set(re.findall(r"^  ([a-z_]+) [A-Z]", approval_body, re.M))
+    assert set(violation_table.columns.keys()) == set(re.findall(r"^  ([a-z_]+) [A-Z]", violation_body, re.M))
+    for name in ("uq_approval_res", "ix_approval_date", "fk_approval_res", "fk_approval_user",
+                 "ck_approval_decision", "ck_approval_opinion"):
+        assert name in approval_body
+    for name in ("uq_violation_res_type", "ix_violation_time_status", "fk_violation_res",
+                 "fk_violation_resolver", "ck_violation_type", "ck_violation_status"):
+        assert name in violation_body
+
+    def constraint_names(table):
+        names = {getattr(constraint, "name", None) for constraint in table.constraints}
+        return names | {index.name for index in table.indexes}
+
+    assert {"uq_approval_res", "ix_approval_date", "ck_approval_decision", "ck_approval_opinion"} \
+        <= constraint_names(approval_table)
+    assert {"uq_violation_res_type", "ix_violation_time_status", "ck_violation_type", "ck_violation_status"} \
+        <= constraint_names(violation_table)
 
 
 def test_int64_overflow_and_extreme_from_date_return_400(client):

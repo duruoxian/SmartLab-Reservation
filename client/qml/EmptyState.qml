@@ -3,112 +3,74 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import SmartLab.ui
 
-// 模块未接入时的空状态：徽标 + 标题 + 说明 + 功能清单 + 范围注记。
+// 空状态：标题 + 说明 + 可选操作。framed 为假时嵌在列表内，不画外框。
 Rectangle {
-    id: state
+    id: root
 
-    property string module: ""
     property string title: ""
     property string description: ""
-    property var features: []
     property string note: ""
+    property string actionText: ""
+    property bool framed: true
+
+    signal actionTriggered()
 
     Layout.fillWidth: true
     Layout.fillHeight: true
-    implicitHeight: 300
-    radius: Theme.radiusLarge
-    color: Theme.surface
-    border.color: Theme.surfaceBorder
+    implicitHeight: 220
+    radius: Theme.radiusLg
+    color: root.framed ? Theme.surface : Theme.transparent
+    border.color: Theme.border
+    border.width: root.framed ? 1 : 0
 
     ColumnLayout {
         anchors.centerIn: parent
-        width: Math.min(parent.width - 72, 500)
-        spacing: 14
-
-        Rectangle {
-            Layout.alignment: Qt.AlignHCenter
-            implicitWidth: 58
-            implicitHeight: 58
-            radius: 15
-            color: state.module.length > 0 ? Theme.tint(Theme.primary, 0.12) : Theme.surfaceHover
-            border.color: state.module.length > 0 ? Theme.tint(Theme.primary, 0.24) : Theme.surfaceBorder
-            Label {
-                anchors.centerIn: parent
-                visible: state.module.length > 0
-                text: state.module
-                textFormat: Text.PlainText
-                color: Theme.primary
-                font.pixelSize: 17
-                font.bold: true
-            }
-        }
+        width: Math.min(parent.width - 48, 420)
+        spacing: 8
 
         Label {
-            Layout.alignment: Qt.AlignHCenter
-            text: state.title
+            Layout.fillWidth: true
+            text: root.title
             textFormat: Text.PlainText
+            horizontalAlignment: Text.AlignHCenter
             color: Theme.textPrimary
-            font.pixelSize: 17
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSection
             font.bold: true
         }
 
         Label {
             Layout.fillWidth: true
-            text: state.description
+            text: root.description
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             horizontalAlignment: Text.AlignHCenter
-            color: Theme.textMuted
-        }
-
-        ColumnLayout {
-            Layout.alignment: Qt.AlignHCenter
-            visible: state.features.length > 0
-            spacing: 8
-
-            Repeater {
-                model: state.features
-
-                delegate: RowLayout {
-                    id: feature
-                    required property var modelData
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    Rectangle {
-                        implicitWidth: 18
-                        implicitHeight: 18
-                        radius: 9
-                        color: Theme.tint(Theme.primary, 0.12)
-                        Label {
-                            anchors.centerIn: parent
-                            text: "✓"
-                            textFormat: Text.PlainText
-                            color: Theme.primary
-                            font.pixelSize: 10
-                            font.bold: true
-                        }
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        text: feature.modelData
-                        textFormat: Text.PlainText
-                        color: Theme.textSecondary
-                        font.pixelSize: 13
-                    }
-                }
-            }
+            color: Theme.textTertiary
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSmall
+            lineHeight: Theme.lineHeightBody
         }
 
         Label {
             Layout.fillWidth: true
-            visible: state.note.length > 0
-            text: state.note
+            visible: root.note.length > 0
+            text: root.note
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             horizontalAlignment: Text.AlignHCenter
-            color: Theme.textFaint
-            font.pixelSize: 12
+            color: Theme.textDisabled
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontCaption
+        }
+
+        AppButton {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: 4
+            visible: root.actionText.length > 0
+            variant: "secondary"
+            compact: true
+            text: root.actionText
+            onClicked: root.actionTriggered()
         }
     }
 }

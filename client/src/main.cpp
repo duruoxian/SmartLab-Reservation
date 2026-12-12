@@ -1,4 +1,5 @@
 #include "ApiClient.h"
+#include "ApprovalViewModel.h"
 #include "EquipmentViewModel.h"
 #include "ReservationViewModel.h"
 #include "UserViewModel.h"
@@ -53,6 +54,7 @@ int main(int argc, char **argv) {
     UserViewModel userViewModel(&apiClient);
     EquipmentViewModel equipmentViewModel(&apiClient);
     ReservationViewModel reservationViewModel(&apiClient);
+    ApprovalViewModel approvalViewModel(&apiClient);
     QObject::connect(&userViewModel, &UserViewModel::userChanged, &equipmentViewModel, [&]() {
         if (!userViewModel.loggedIn())
             equipmentViewModel.reset();
@@ -61,11 +63,16 @@ int main(int argc, char **argv) {
         if (!userViewModel.loggedIn())
             reservationViewModel.reset();
     });
+    QObject::connect(&userViewModel, &UserViewModel::userChanged, &approvalViewModel, [&]() {
+        if (!userViewModel.loggedIn())
+            approvalViewModel.reset();
+    });
 
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("viewModel", &userViewModel);
     engine.rootContext()->setContextProperty("equipmentViewModel", &equipmentViewModel);
     engine.rootContext()->setContextProperty("reservationViewModel", &reservationViewModel);
+    engine.rootContext()->setContextProperty("approvalViewModel", &approvalViewModel);
     engine.load(QUrl(QStringLiteral("qrc:/SmartLab/ui/qml/Main.qml")));
     if (engine.rootObjects().isEmpty())
         return 1;

@@ -11,6 +11,7 @@ from datetime import date, datetime, time as time_of_day, timedelta
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
+from app.core import rules
 from app.core.database import begin_write
 from app.core.db_errors import is_lock_timeout, unique_constraint_name
 from app.core.exceptions import ApiError, unauthorized
@@ -18,6 +19,7 @@ from app.core.logging import get_logger
 from app.core.security import account_disabled, is_frozen
 from app.core.timeutil import UTC, iso_utc, local_date, to_local, utcnow, zone
 from app.models import reservation_schemas as schemas
+from app.models.approval import ApprovalLog, Violation
 from app.models.entities import User
 from app.models.enums import (
     SELF_CANCELLABLE_STATUSES,
@@ -29,7 +31,8 @@ from app.models.enums import (
     SUSPENDING_HOLD_REASONS,
 )
 from app.models.notification import NotificationEvent
-from app.models.reservation import Reservation, ResSlot
+from app.models.reservation import EquipmentCustody, Reservation, ResSlot
+from app.repos import approval_repo
 from app.repos import reservation_repo as repo
 from app.repos import resource_repo, user_repo
 from app.services.resource_service import MAX_BOOKING_DAYS, SLOT_MINUTES, open_local_slot_starts
@@ -116,7 +119,7 @@ def _validate_window(day: date, tz, now: datetime) -> None:
                        _reason(ReasonCode.OUTSIDE_BOOKING_WINDOW))
 
 
-def _notification_payload(reservation: Reservation, equipment, lab) -> dict:
+def notification_payload(reservation: Reservation, equipment, lab) -> dict:
     return {
         "reservation_no": reservation.reservation_no,
         "user_id": reservation.user_id,
@@ -141,11 +144,23 @@ def _cancel_fields(reservation: Reservation, now: datetime, tz) -> tuple[bool, s
     return True, None, deadline_utc, deadline_local
 
 
-def _item(reservation: Reservation, equipment, lab, now: datetime) -> schemas.ReservationItem:
+def _fmt_local(value: datetime, tz) -> str:
+    return to_local(value, tz).strftime("%Y-%m-%d %H:%M")
+
+
+def item_view(
+    reservation: Reservation, equipment, lab, now: datetime, *,
+    approval: ApprovalLog | None = None, violation: Violation | None = None,
+    custody: EquipmentCustody | None = None,
+) -> schemas.ReservationItem:
+    """预约条目视图：取消、审批、签到/归还窗口与违约、实物持有字段一次成型（M03/M04 共用）。"""
     tz = zone(lab.time_zone)
     start_local = to_local(reservation.start_at, tz)
     end_local = to_local(reservation.end_at, tz)
     cancellable, block_reason, deadline, deadline_local = _cancel_fields(reservation, now, tz)
+    checkin_opens = reservation.start_at - timedelta(seconds=rules.CHECKIN_GRACE_SECONDS)
+    checkin_deadline = reservation.start_at + timedelta(seconds=rules.CHECKIN_GRACE_SECONDS)
+    return_deadline = reservation.end_at + timedelta(seconds=rules.LATE_RETURN_GRACE_SECONDS)
     return schemas.ReservationItem(
         id=reservation.id, reservation_no=reservation.reservation_no,
         equipment=schemas.EquipmentRef(
@@ -157,23 +172,47 @@ def _item(reservation: Reservation, equipment, lab, now: datetime) -> schemas.Re
         start_time=start_local.strftime("%H:%M"), end_time=end_local.strftime("%H:%M"),
         start_at=iso_utc(reservation.start_at), end_at=iso_utc(reservation.end_at),
         purpose=reservation.purpose, status=reservation.status,
-        cancel_reason=reservation.cancel_reason, approval_opinion=None,
+        cancel_reason=reservation.cancel_reason, approval_opinion=approval.opinion if approval else None,
         created_at=iso_utc(reservation.created_at),
+        created_at_local=to_local(reservation.created_at, tz).strftime("%Y-%m-%d %H:%M"),
         cancellable=cancellable, cancel_block_reason=block_reason, cancel_deadline=deadline,
         cancel_deadline_local=deadline_local,
+        approval_decision=approval.decision if approval else None,
+        decided_at=iso_utc(approval.decided_at) if approval else None,
+        decided_at_local=_fmt_local(approval.decided_at, tz) if approval else None,
+        can_check_in=(reservation.status == ReservationStatus.APPROVED.value
+                      and checkin_opens <= now <= checkin_deadline),
+        checkin_opens_at=iso_utc(checkin_opens), checkin_opens_at_local=_fmt_local(checkin_opens, tz),
+        checkin_deadline=iso_utc(checkin_deadline), checkin_deadline_local=_fmt_local(checkin_deadline, tz),
+        can_return=(reservation.status == ReservationStatus.IN_USE.value and now <= return_deadline),
+        return_deadline=iso_utc(return_deadline), return_deadline_local=_fmt_local(return_deadline, tz),
+        returned_at=iso_utc(reservation.returned_at) if reservation.returned_at else None,
+        returned_at_local=_fmt_local(reservation.returned_at, tz) if reservation.returned_at else None,
+        return_note=reservation.return_note,
+        violation_type=violation.violation_type if violation else None,
+        violation_status=violation.status if violation else None,
+        custody_hold_reason=custody.hold_reason if custody else None,
     )
 
 
-def _detail(reservation: Reservation, equipment, lab, now: datetime) -> schemas.ReservationDetail:
+def detail_view(
+    reservation: Reservation, equipment, lab, now: datetime, *,
+    approval: ApprovalLog | None = None, violation: Violation | None = None,
+    custody: EquipmentCustody | None = None,
+) -> schemas.ReservationDetail:
     return schemas.ReservationDetail(
-        **_item(reservation, equipment, lab, now).model_dump(),
+        **item_view(reservation, equipment, lab, now,
+                    approval=approval, violation=violation, custody=custody).model_dump(),
         updated_at=iso_utc(reservation.updated_at),
         checked_in_at=iso_utc(reservation.checked_in_at) if reservation.checked_in_at else None,
     )
 
 
-def _replay_payload(reservation: Reservation, equipment, lab, now: datetime) -> dict:
-    return {"reservation": _detail(reservation, equipment, lab, now), "replayed": True}
+def _replay_payload(reservation: Reservation, equipment, lab, now: datetime,
+                    *, approval: ApprovalLog | None = None, violation: Violation | None = None,
+                    custody: EquipmentCustody | None = None) -> dict:
+    return {"reservation": detail_view(reservation, equipment, lab, now, approval=approval,
+                                       violation=violation, custody=custody), "replayed": True}
 
 
 def _same_fingerprint(existing: Reservation, form: schemas.ReservationCreate,
@@ -201,22 +240,27 @@ def _equipment_not_found() -> ApiError:
 def _insert_reservation(db: Session, *, day: date, user: User,
                         form: schemas.ReservationCreate, equipment,
                         start_at: datetime, end_at: datetime) -> Reservation:
-    """SAVEPOINT 内写入预约单：uq_res_no 随机撞号时最多重试 NO_RETRY_LIMIT 次。"""
-    for attempt in range(NO_RETRY_LIMIT):
-        reservation = Reservation(
-            reservation_no=_reservation_no(day), user_id=user.id, equipment_id=equipment.id,
-            request_key=form.request_key, start_at=start_at, end_at=end_at, purpose=form.purpose,
-        )
+    """SAVEPOINT 内写入预约单：uq_res_no 随机撞号时最多重试 NO_RETRY_LIMIT 次。
+
+    重试耗尽仍撞号时原样上抛 IntegrityError，由 create_reservation 统一映射为 409 reservation_busy。
+    """
+    last_error: IntegrityError | None = None
+    for _attempt in range(NO_RETRY_LIMIT):
         try:
             with db.begin_nested():
+                reservation = Reservation(
+                    reservation_no=_reservation_no(day), user_id=user.id, equipment_id=equipment.id,
+                    request_key=form.request_key, start_at=start_at, end_at=end_at, purpose=form.purpose,
+                )
                 db.add(reservation)
                 db.flush()
+            return reservation
         except IntegrityError as error:
-            if unique_constraint_name(error) == "uq_res_no" and attempt + 1 < NO_RETRY_LIMIT:
-                continue
-            raise
-        return reservation
-    raise ApiError(409, BUSY_MESSAGE, _reason(ReasonCode.RESERVATION_BUSY))
+            if unique_constraint_name(error) != "uq_res_no":
+                raise
+            last_error = error
+    assert last_error is not None
+    raise last_error
 
 
 def _create(db: Session, user: User, form: schemas.ReservationCreate) -> dict:
@@ -307,7 +351,7 @@ def _create(db: Session, user: User, form: schemas.ReservationCreate) -> dict:
     db.add(NotificationEvent(
         event_key=f"reservation_created:{reservation.id}",
         event_type=NotificationEventType.RESERVATION_CREATED.value,
-        reservation_id=reservation.id, payload=_notification_payload(reservation, equipment, lab),
+        reservation_id=reservation.id, payload=notification_payload(reservation, equipment, lab),
         available_at=now,
     ))
     user_repo.record_operation(
@@ -316,7 +360,7 @@ def _create(db: Session, user: User, form: schemas.ReservationCreate) -> dict:
         detail=f"{equipment.equipment_code} {day.isoformat()} {form.start_time}-{form.end_time}",
     )
     db.commit()
-    return {"reservation": _detail(reservation, equipment, lab, now), "replayed": False}
+    return {"reservation": detail_view(reservation, equipment, lab, now), "replayed": False}
 
 
 def create_reservation(db: Session, user: User, form: schemas.ReservationCreate) -> dict:
@@ -331,6 +375,9 @@ def create_reservation(db: Session, user: User, form: schemas.ReservationCreate)
         if name == "uq_slot_user_time":
             raise ApiError(409, "您在所选时段已有预约",
                            _reason(ReasonCode.USER_SLOT_CONFLICT)) from error
+        if name == "uq_res_no":
+            # 预约编号连续 NO_RETRY_LIMIT 次随机撞号：按繁忙处理，由客户端稍后重试。
+            raise ApiError(409, BUSY_MESSAGE, _reason(ReasonCode.RESERVATION_BUSY)) from error
         if name == "uq_res_user_request":
             tz_name = repo.lab_time_zone(db, form.equipment_id)
             if tz_name is None:
@@ -356,26 +403,30 @@ def my_reservations(db: Session, user: User, *, status: str | None, page: int, p
     total = status_counts["all"] if status is None else counts.get(status, 0)
     rows = repo.my_page(db, user.id, status, page, page_size)
     return schemas.MyReservationsResponse(
-        items=[_item(reservation, equipment, lab, now) for reservation, equipment, lab in rows],
+        items=[item_view(reservation, equipment, lab, now, approval=approval,
+                         violation=violation, custody=custody)
+               for reservation, equipment, lab, approval, violation, custody in rows],
         total=total, page=page, page_size=page_size, status_counts=status_counts,
     )
 
 
 def reservation_detail(db: Session, user: User, reservation_id: int) -> schemas.ReservationDetail:
-    reservation = repo.get_owned(db, reservation_id, user.id)
-    if reservation is None:
+    row = repo.owned_detail_row(db, reservation_id, user.id)
+    if row is None:
         raise ApiError(404, "预约不存在", _reason(ReasonCode.RESERVATION_NOT_FOUND))
-    equipment, lab = repo.equipment_with_lab(db, reservation.equipment_id)
-    return _detail(reservation, equipment, lab, utcnow())
+    reservation, equipment, lab, approval, violation, custody = row
+    return detail_view(reservation, equipment, lab, utcnow(),
+                       approval=approval, violation=violation, custody=custody)
 
 
 def _cancel(db: Session, user: User, reservation_id: int, form: schemas.ReservationCancel | None) -> dict:
     now = utcnow()
     begin_write(db)
-    reservation = repo.get_owned(db, reservation_id, user.id, lock=True)
-    if reservation is None:
+    # 先无锁定位本人预约，再按全局锁序 t_user -> t_equipment -> t_reservation 加锁（D-12）。
+    if repo.get_owned(db, reservation_id, user.id) is None:
         raise ApiError(404, "预约不存在", _reason(ReasonCode.RESERVATION_NOT_FOUND))
-    equipment, lab = repo.equipment_with_lab(db, reservation.equipment_id)
+    party = approval_repo.lock_reservation_party(db, reservation_id)
+    reservation, equipment, lab = party.reservation, party.equipment, party.lab
     if reservation.status == ReservationStatus.CANCELLED.value:
         return _replay_payload(reservation, equipment, lab, now)
     if reservation.status not in SELF_CANCELLABLE_STATUSES:
@@ -392,12 +443,12 @@ def _cancel(db: Session, user: User, reservation_id: int, form: schemas.Reservat
         event_key=f"reservation_cancelled:{reservation.id}",
         event_type=NotificationEventType.RESERVATION_CANCELLED.value,
         reservation_id=reservation.id,
-        payload=_notification_payload(reservation, equipment, lab), available_at=now,
+        payload=notification_payload(reservation, equipment, lab), available_at=now,
     ))
     user_repo.record_operation(db, "reservation_cancel", "success", int(now.timestamp()),
                                actor_id=user.id, target_type="reservation", target_id=str(reservation.id))
     db.commit()
-    return {"reservation": _detail(reservation, equipment, lab, now), "replayed": False}
+    return {"reservation": detail_view(reservation, equipment, lab, now), "replayed": False}
 
 
 def cancel_reservation(db: Session, user: User, reservation_id: int,

@@ -19,7 +19,7 @@ class ReservationViewModel : public QObject {
     Q_PROPERTY(int pageSize READ pageSize NOTIFY reservationsChanged)
     Q_PROPERTY(bool hasMore READ hasMore NOTIFY reservationsChanged)
     Q_PROPERTY(QVariantMap statusCounts READ statusCounts NOTIFY reservationsChanged)
-    Q_PROPERTY(QVariantList cancellingIds READ cancellingIds NOTIFY reservationsChanged)
+    Q_PROPERTY(QVariantList actingIds READ actingIds NOTIFY reservationsChanged)
     Q_PROPERTY(QString message READ message NOTIFY messageChanged)
     Q_PROPERTY(bool error READ error NOTIFY messageChanged)
 
@@ -35,10 +35,11 @@ public:
     int pageSize() const { return pageSize_; }
     bool hasMore() const { return page_ * pageSize_ < total_; }
     QVariantMap statusCounts() const { return statusCounts_; }
-    QVariantList cancellingIds() const {
+    // 统一按 id 追踪取消/签到/归还的进行中状态，防止同一预约并发操作。
+    QVariantList actingIds() const {
         QVariantList ids;
-        ids.reserve(cancellingIds_.size());
-        for (int id : cancellingIds_)
+        ids.reserve(actingIds_.size());
+        for (int id : actingIds_)
             ids.append(id);
         return ids;
     }
@@ -55,6 +56,9 @@ public:
     Q_INVOKABLE void submitReservation(const QString &purpose);
     Q_INVOKABLE void loadMyReservations(int page = 1, const QString &status = {});
     Q_INVOKABLE void cancelReservation(int reservationId, const QString &reason = {});
+    // M04：窗口内签到（approved -> in_use）与归还（in_use -> completed，须填设备状况）。
+    Q_INVOKABLE void checkIn(int reservationId);
+    Q_INVOKABLE void returnReservation(int reservationId, const QString &conditionNote);
 
 signals:
     void draftChanged();
@@ -64,12 +68,15 @@ signals:
     void messageChanged();
     void submitted(const QVariantMap &reservation);
     void cancelled(int reservationId);
+    void checkedIn(int reservationId);
+    void returned(int reservationId);
     void conflictOccurred(const QString &reason);
 
 private:
     void setMessage(const QString &message, bool error = false);
     void clearPendingKey();
     QString frozenSuffix(const ApiResult &result) const;
+    void finishUsage(int reservationId, const ApiResult &result, const QString &successMessage);
 
     ApiClient *api_ = nullptr;
     QVariantMap draft_;
@@ -82,7 +89,7 @@ private:
     QString pendingKey_;
     QString pendingFingerprint_;
     QString lastStatus_;
-    QSet<int> cancellingIds_;
+    QSet<int> actingIds_;
     bool submitting_ = false;
     bool loadingList_ = false;
     QString message_;

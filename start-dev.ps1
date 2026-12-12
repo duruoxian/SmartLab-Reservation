@@ -65,7 +65,7 @@ try {
             & $Python -B -m app.seed_admin
             if ($LASTEXITCODE -ne 0) { throw 'Administrator initialization failed.' }
         }
-        & $Python -B -m app.dev --client $executable --port $Port
+        & $Python -B -m app.dev --client (Join-Path $qtBuild 'SmartLab.exe') --port $Port
         if ($LASTEXITCODE -ne 0) { throw 'SmartLab stopped with an error.' }
     } finally {
         Pop-Location

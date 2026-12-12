@@ -3,33 +3,48 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import SmartLab.ui
 
-// 统一分页条：绑定 page / hasMore / busy，响应 pageRequested(page) 换页。
+// 统一分页条：左侧总数，右侧上一页 / 当前页 / 下一页。
 RowLayout {
     id: bar
 
     property int page: 1
     property bool hasMore: false
     property bool busy: false
+    property int total: -1
     signal pageRequested(int page)
 
-    Layout.alignment: Qt.AlignRight
+    Layout.fillWidth: true
     spacing: 8
 
+    Label {
+        visible: bar.total >= 0
+        text: "共 " + bar.total + " 条"
+        textFormat: Text.PlainText
+        color: Theme.textTertiary
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontCaption
+    }
+
+    Item { Layout.fillWidth: true }
+
     AppButton {
-        variant: "text"
+        variant: "secondary"
         compact: true
         text: "上一页"
         enabled: !bar.busy && bar.page > 1
         onClicked: bar.pageRequested(bar.page - 1)
     }
+
     Label {
         text: "第 " + bar.page + " 页"
         textFormat: Text.PlainText
         color: Theme.textSecondary
-        font.pixelSize: 13
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontCaption
     }
+
     AppButton {
-        variant: "text"
+        variant: "secondary"
         compact: true
         text: "下一页"
         enabled: !bar.busy && bar.hasMore

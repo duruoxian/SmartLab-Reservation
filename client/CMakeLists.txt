@@ -13,6 +13,7 @@ qt_add_executable(SmartLab WIN32
     src/UserViewModel.h src/UserViewModel.cpp
     src/EquipmentViewModel.h src/EquipmentViewModel.cpp
     src/ReservationViewModel.h src/ReservationViewModel.cpp
+    src/ApprovalViewModel.h src/ApprovalViewModel.cpp
 )
 target_link_libraries(SmartLab PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Network)
 
@@ -34,6 +35,13 @@ qt_add_qml_module(SmartLab
         qml/PaginationBar.qml
         qml/AppButton.qml
         qml/AppComboBox.qml
+        qml/AppTextField.qml
+        qml/AppTextArea.qml
+        qml/AppTabBar.qml
+        qml/ListRow.qml
+        qml/DetailRow.qml
+        qml/Avatar.qml
+        qml/FilterBar.qml
         qml/StatusChip.qml
         qml/HomePage.qml
         qml/FormField.qml

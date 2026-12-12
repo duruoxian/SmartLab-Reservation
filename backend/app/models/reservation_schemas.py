@@ -58,10 +58,29 @@ class ReservationItem(BaseModel):
     cancel_reason: str | None
     approval_opinion: str | None
     created_at: str
+    created_at_local: str
     cancellable: bool
     cancel_block_reason: str | None
     cancel_deadline: str | None
     cancel_deadline_local: str | None
+    # M04 审批、签到归还与违约视图字段（1:1 LEFT JOIN，无则 None）。
+    approval_decision: str | None
+    decided_at: str | None
+    decided_at_local: str | None
+    can_check_in: bool
+    checkin_opens_at: str | None
+    checkin_opens_at_local: str | None
+    checkin_deadline: str | None
+    checkin_deadline_local: str | None
+    can_return: bool
+    return_deadline: str | None
+    return_deadline_local: str | None
+    returned_at: str | None
+    returned_at_local: str | None
+    return_note: str | None
+    violation_type: str | None
+    violation_status: str | None
+    custody_hold_reason: str | None
 
 
 class ReservationDetail(ReservationItem):

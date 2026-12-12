@@ -30,8 +30,14 @@ SQL_PATH = Path(__file__).resolve().parents[1] / "sql" / "smartlab_schema_mysql8
 RESERVATION_FIELDS = {
     "id", "reservation_no", "equipment", "time_zone", "date", "start_time", "end_time",
     "start_at", "end_at", "purpose", "status", "cancel_reason", "approval_opinion", "created_at",
+    "created_at_local",
     "cancellable", "cancel_block_reason", "cancel_deadline", "cancel_deadline_local",
     "updated_at", "checked_in_at",
+    # M04 审批、签到归还与违约视图字段。
+    "approval_decision", "decided_at", "decided_at_local", "can_check_in",
+    "checkin_opens_at", "checkin_opens_at_local", "checkin_deadline", "checkin_deadline_local",
+    "can_return", "return_deadline", "return_deadline_local", "returned_at", "returned_at_local",
+    "return_note", "violation_type", "violation_status", "custody_hold_reason",
 }
 
 _sql_counter = {"count": 0, "active": False}
@@ -600,6 +606,27 @@ def test_request_key_unique_violation_replays_or_conflicts(client, monkeypatch):
     reply = _create(client, headers, equipment, day=day, request_key=conflict_key, purpose="新用途")
     assert reply.status_code == 409
     assert reply.json()["data"]["reason"] == "request_key_conflict"
+
+
+def test_reservation_no_collision_maps_to_busy_409(client, monkeypatch):
+    """Batch 3 遗留清理：uq_res_no 连续撞号耗尽重试后映射为 409 reservation_busy，而非 500。"""
+    headers = auth_headers(client, make_user())
+    _, equipment = _setup_equipment()
+    collision = "R20260101-COLLISION"
+
+    def fixed_reservation_no(_day):
+        return collision
+
+    # 两笔预约共用同一编号：第一笔占号成功；第二笔 SAVEPOINT 重试全部撞号 → 409。
+    monkeypatch.setattr(reservation_service, "_reservation_no", fixed_reservation_no)
+    assert _create(client, headers, equipment, day=_booking_day(),
+                   start="09:00", end="10:00").status_code == 200
+    reply = _create(client, headers, equipment, day=_booking_day(1),
+                    start="09:00", end="10:00")
+    assert reply.status_code == 409
+    assert reply.json()["data"] == {"reason": "reservation_busy"}
+    with SessionLocal() as db:
+        assert db.scalar(select(func.count()).select_from(Reservation)) == 1
 
 
 def test_cancel_lock_timeout_maps_to_reservation_busy(client, monkeypatch):

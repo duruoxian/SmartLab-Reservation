@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
@@ -5,17 +6,17 @@ import QtQuick.Layouts
 import SmartLab.ui
 
 // 工作区导航壳：页面注册表驱动，按角色过滤侧栏入口。
-// F01–F10 各页面对应独立 QML 文件；ready=false 的页面显示规划占位。
+// 内容区最大宽度 1200 并水平居中；全局提示条位于内容区顶部。
 ApplicationWindow {
     id: window
 
-    width: 1120
-    height: 770
-    minimumWidth: 860
+    width: 1280
+    height: 800
+    minimumWidth: 960
     minimumHeight: 640
     visible: true
     title: "智约实验室设备预约系统"
-    color: Theme.windowBackground
+    color: Theme.canvas
     font.family: Theme.fontFamily
     font.pixelSize: Theme.fontBody
     palette.highlight: Theme.primary
@@ -24,7 +25,7 @@ ApplicationWindow {
     Material.theme: Material.Light
     Material.primary: Theme.primary
     Material.accent: Theme.primary
-    Material.background: Theme.windowBackground
+    Material.background: Theme.canvas
     Material.foreground: Theme.textPrimary
 
     readonly property bool admin: viewModel.user.role === "admin"
@@ -34,15 +35,15 @@ ApplicationWindow {
     // section 用于侧栏分组标题；ready=false 表示模块尚未接入，展示规划占位。
     readonly property var pageRegistry: [
         { key: "home",               title: "首页",       page: "",    roles: ["student", "teacher", "admin"], ready: true,  section: "功能" },
-        { key: "equipment",          title: "设备浏览",   page: "F03", roles: ["student", "teacher", "admin"], ready: true,  module: "M02", section: "功能" },
-        { key: "equipmentDetail",    title: "设备详情",   page: "F04", roles: ["student", "teacher", "admin"], ready: true,  module: "M02", nav: false },
-        { key: "reservationCreate",  title: "预约申请",   page: "F05", roles: ["student", "teacher", "admin"], ready: true,  module: "M03", nav: false },
-        { key: "myReservations",     title: "我的预约",   page: "F06", roles: ["student", "teacher", "admin"], ready: true,  module: "M03", section: "功能" },
-        { key: "notifications",      title: "消息中心",   page: "F08", roles: ["student", "teacher", "admin"], ready: false, module: "M05", section: "功能" },
+        { key: "equipment",          title: "设备浏览",   page: "F03", roles: ["student", "teacher", "admin"], ready: true,  section: "功能" },
+        { key: "equipmentDetail",    title: "设备详情",   page: "F04", roles: ["student", "teacher", "admin"], ready: true,  nav: false },
+        { key: "reservationCreate",  title: "预约申请",   page: "F05", roles: ["student", "teacher", "admin"], ready: true,  nav: false },
+        { key: "myReservations",     title: "我的预约",   page: "F06", roles: ["student", "teacher", "admin"], ready: true,  section: "功能" },
+        { key: "notifications",      title: "消息中心",   page: "F08", roles: ["student", "teacher", "admin"], ready: false, section: "功能" },
         { key: "profile",            title: "个人中心",   page: "F02", roles: ["student", "teacher", "admin"], ready: true,  section: "功能" },
-        { key: "approval",           title: "审批工作台", page: "F07", roles: ["admin"], ready: false, module: "M04", section: "管理" },
-        { key: "admin",              title: "后台管理",   page: "F09", roles: ["admin"], ready: false, module: "M06", section: "管理" },
-        { key: "stats",              title: "统计报表",   page: "F10", roles: ["admin"], ready: false, module: "M07", section: "管理" },
+        { key: "approval",           title: "审批工作台", page: "F07", roles: ["admin"], ready: true,  section: "管理" },
+        { key: "admin",              title: "后台管理",   page: "F09", roles: ["admin"], ready: false, section: "管理" },
+        { key: "stats",              title: "统计报表",   page: "F10", roles: ["admin"], ready: false, section: "管理" },
         { key: "roles",              title: "角色管理",   page: "",    roles: ["admin"], ready: true,  section: "管理" },
     ]
 
@@ -109,90 +110,98 @@ ApplicationWindow {
         id: recoveryDialog
         objectName: "recoveryDialog"
         anchors.centerIn: parent
-        width: 480
+        width: Theme.dialogWidth
         modal: true
         closePolicy: Popup.NoAutoClose
         padding: 0
+        header: null
+        footer: null
+        topPadding: 0
+
+        Overlay.modal: Rectangle { color: Theme.scrim }
 
         background: Rectangle {
-            radius: 14
+            radius: Theme.radiusXl
             color: Theme.surface
-            border.color: Theme.surfaceBorder
         }
 
         contentItem: ColumnLayout {
             spacing: 0
 
-            RowLayout {
-                Layout.margins: 20
-                Layout.bottomMargin: 12
-
-                Label {
-                    Layout.fillWidth: true
-                    text: "保存你的恢复码"
-                    textFormat: Text.PlainText
-                    color: Theme.textPrimary
-                    font.pixelSize: 16
-                    font.bold: true
-                }
-                StatusChip { text: "仅显示一次"; tone: "warning" }
-            }
-
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 1
-                color: Theme.divider
-            }
-
             ColumnLayout {
-                Layout.margins: 20
+                Layout.fillWidth: true
+                Layout.margins: 24
+                Layout.bottomMargin: 16
                 spacing: 12
 
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: "保存你的恢复码"
+                        textFormat: Text.PlainText
+                        color: Theme.textPrimary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSection
+                        font.bold: true
+                    }
+                    StatusChip { text: "仅显示一次"; tone: "warning" }
+                }
+
                 Label {
                     Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
                     text: "恢复码只显示这一次。请复制后保存在安全的地方，找回密码时需要使用；关闭后无法再次查看。"
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
                     color: Theme.textSecondary
-                    font.pixelSize: 13
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSmall
+                    lineHeight: Theme.lineHeightBody
                 }
 
                 TextField {
                     id: recoveryValue
                     objectName: "recoveryValue"
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 46
+                    Layout.topMargin: 4
+                    Layout.preferredHeight: 40
                     readOnly: true
                     selectByMouse: true
                     Accessible.name: "一次性恢复码"
-                    font.family: "Consolas"
-                    color: Theme.inputText
+                    font.family: Theme.fontMono
+                    font.pixelSize: Theme.fontBody
+                    color: Theme.textPrimary
                     horizontalAlignment: Text.AlignHCenter
-
+                    verticalAlignment: TextInput.AlignVCenter
                     background: Rectangle {
-                        radius: Theme.radius
-                        color: Theme.surfaceSunken
-                        border.color: Theme.tint(Theme.primary, 0.4)
+                        radius: Theme.radiusMd
+                        color: Theme.surfaceMuted
+                        border.color: Theme.primaryBorder
                         border.width: 1
                     }
                 }
+            }
 
-                RowLayout {
-                    Layout.alignment: Qt.AlignRight
-                    spacing: 8
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                Layout.margins: 24
+                Layout.topMargin: 0
+                spacing: 8
 
-                    AppButton {
-                        variant: "tonal"
-                        text: "复制恢复码"
-                        onClicked: {
-                            recoveryValue.selectAll()
-                            recoveryValue.copy()
-                        }
+                AppButton {
+                    variant: "secondary"
+                    text: "复制恢复码"
+                    onClicked: {
+                        recoveryValue.selectAll()
+                        recoveryValue.copy()
                     }
-                    AppButton {
-                        variant: "filled"
-                        text: "我已保存"
-                        onClicked: recoveryDialog.accept()
-                    }
+                }
+                AppButton {
+                    variant: "primary"
+                    text: "我已保存"
+                    onClicked: recoveryDialog.accept()
                 }
             }
         }
@@ -208,7 +217,7 @@ ApplicationWindow {
             spacing: 0
 
             NavSidebar {
-                Layout.preferredWidth: 232
+                Layout.preferredWidth: Theme.sidebarWidth
                 Layout.fillHeight: true
                 registry: window.pageRegistry
                 role: viewModel.user.role
@@ -219,143 +228,32 @@ ApplicationWindow {
                 onLogoutRequested: viewModel.logout()
             }
 
-            ColumnLayout {
+            Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                spacing: 0
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 56
-                    color: Theme.surface
+                ColumnLayout {
+                    anchors.top: parent.top
+                    anchors.topMargin: 28
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 24
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: Math.min(parent.width - 64, Theme.contentMaxWidth)
+                    spacing: 16
 
-                    Rectangle {
-                        anchors.bottom: parent.bottom
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        height: 1
-                        color: Theme.divider
+                    InfoBanner {
+                        visible: viewModel.message.length > 0
+                        message: viewModel.message
+                        error: viewModel.error
+                        onClosed: viewModel.clearMessage()
                     }
 
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 24
-                        anchors.rightMargin: 20
-                        spacing: 10
-
-                        Label {
-                            text: "工作台"
-                            textFormat: Text.PlainText
-                            color: Theme.textFaint
-                            font.pixelSize: 13
-                        }
-                        Label {
-                            text: "/"
-                            textFormat: Text.PlainText
-                            color: Theme.textFaint
-                            font.pixelSize: 13
-                        }
-                        Label {
-                            text: window.pageEntry(window.page).title
-                            textFormat: Text.PlainText
-                            color: Theme.textPrimary
-                            font.pixelSize: 13
-                            font.bold: true
-                        }
-
-                        Item { Layout.fillWidth: true }
-
-                        TextField {
-                            id: globalSearch
-                            Layout.preferredWidth: 300
-                            Layout.preferredHeight: 36
-                            readOnly: true
-                            placeholderText: "搜索设备、预约、消息（随模块开放）"
-                            placeholderTextColor: Theme.textFaint
-                            selectByMouse: false
-
-                            background: Rectangle {
-                                radius: 18
-                                color: Theme.surfaceSunken
-                                border.color: globalSearch.activeFocus ? Theme.primaryFocus : Theme.divider
-                                border.width: globalSearch.activeFocus ? 1 : 0
-                            }
-
-                            ToolTip {
-                                visible: globalSearch.activeFocus
-                                delay: 200
-                                text: "全局搜索将随设备、预约与消息模块开放"
-                            }
-                        }
-
-                        Rectangle {
-                            Layout.preferredWidth: 1
-                            Layout.preferredHeight: 24
-                            color: Theme.divider
-                        }
-
-                        Rectangle {
-                            implicitWidth: userChip.implicitWidth + 20
-                            implicitHeight: 36
-                            radius: 18
-                            color: Theme.surfaceSunken
-
-                            RowLayout {
-                                id: userChip
-                                anchors.centerIn: parent
-                                spacing: 8
-
-                                Rectangle {
-                                    implicitWidth: 24
-                                    implicitHeight: 24
-                                    radius: 12
-                                    color: Theme.tint(Theme.primary, 0.14)
-                                    Label {
-                                        anchors.centerIn: parent
-                                        text: (viewModel.user.name || "?").charAt(0)
-                                        textFormat: Text.PlainText
-                                        color: Theme.primary
-                                        font.pixelSize: 11
-                                        font.bold: true
-                                    }
-                                }
-                                Label {
-                                    text: viewModel.user.name || "未登录"
-                                    textFormat: Text.PlainText
-                                    elide: Text.ElideRight
-                                    color: Theme.textPrimary
-                                    font.pixelSize: 13
-                                    font.bold: true
-                                }
-                                Label {
-                                    text: window.roleNames[viewModel.user.role] || ""
-                                    textFormat: Text.PlainText
-                                    visible: viewModel.loggedIn
-                                    color: Theme.textMuted
-                                    font.pixelSize: 11
-                                }
-                            }
-                        }
+                    Loader {
+                        asynchronous: true
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        sourceComponent: window.pageComponents[window.page] || homeComponent
                     }
-                }
-
-                InfoBanner {
-                    Layout.leftMargin: 24
-                    Layout.rightMargin: 24
-                    Layout.topMargin: 14
-                    visible: viewModel.message.length > 0
-                    message: viewModel.message
-                    error: viewModel.error
-                    onClosed: viewModel.clearMessage()
-                }
-
-                Loader {
-                    id: contentLoader
-                    asynchronous: true
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.margins: 24
-                    sourceComponent: window.pageComponents[window.page] || homeComponent
                 }
             }
         }

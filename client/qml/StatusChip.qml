@@ -2,33 +2,73 @@ import QtQuick
 import QtQuick.Controls
 import SmartLab.ui
 
-// 状态徽章：tone = success / danger / warning / neutral / primary。
-Rectangle {
-    id: chip
+// 状态徽标：tone = success / danger / warning / primary / neutral。
+// dot 为真时显示 6px 圆点 + 文字（表格状态列），否则为浅底胶囊。
+Item {
+    id: root
 
     property string text: ""
     property string tone: "neutral"
+    property bool dot: false
 
-    implicitWidth: label.implicitWidth + 14
-    implicitHeight: 20
-    radius: 10
-    color: chip.tone === "success" ? Theme.tint(Theme.successForeground, 0.12)
-         : chip.tone === "danger" ? Theme.tint(Theme.dangerForeground, 0.12)
-         : chip.tone === "warning" ? Theme.warningBackground
-         : chip.tone === "primary" ? Theme.tint(Theme.primary, 0.12)
-         : Theme.surfaceHover
+    readonly property color toneFg: root.tone === "success" ? Theme.successFg
+                                  : root.tone === "danger" ? Theme.dangerFg
+                                  : root.tone === "warning" ? Theme.warningFg
+                                  : root.tone === "primary" ? Theme.primary
+                                  : Theme.neutralFg
+    readonly property color toneBg: root.tone === "success" ? Theme.successBg
+                                  : root.tone === "danger" ? Theme.dangerBg
+                                  : root.tone === "warning" ? Theme.warningBg
+                                  : root.tone === "primary" ? Theme.primarySoft
+                                  : Theme.neutralBg
+    readonly property color toneDot: root.tone === "success" ? Theme.successDot
+                                   : root.tone === "danger" ? Theme.dangerDot
+                                   : root.tone === "warning" ? Theme.warningDot
+                                   : root.tone === "primary" ? Theme.primary
+                                   : Theme.neutralDot
+
+    implicitWidth: root.dot ? dotRow.implicitWidth : chipLabel.implicitWidth + 16
+    implicitHeight: 22
+
+    Rectangle {
+        anchors.fill: parent
+        visible: !root.dot
+        radius: Theme.radiusSm
+        color: root.toneBg
+    }
+
+    Row {
+        id: dotRow
+        visible: root.dot
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 6
+
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            width: 6
+            height: 6
+            radius: 3
+            color: root.toneDot
+        }
+
+        Label {
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.text
+            textFormat: Text.PlainText
+            color: root.toneFg
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontCaption
+        }
+    }
 
     Label {
-        id: label
+        id: chipLabel
         anchors.centerIn: parent
-        text: chip.text
+        visible: !root.dot
+        text: root.text
         textFormat: Text.PlainText
-        color: chip.tone === "success" ? Theme.successForeground
-             : chip.tone === "danger" ? Theme.dangerForeground
-             : chip.tone === "warning" ? Theme.warningForeground
-             : chip.tone === "primary" ? Theme.primary
-             : Theme.textMuted
-        font.pixelSize: 10
-        font.bold: true
+        color: root.toneFg
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontCaption
     }
 }

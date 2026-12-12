@@ -1,218 +1,144 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import SmartLab.ui
 
-// 首页：欢迎卡 + 快捷入口 + 后续模块路线图。
-// 条目可点击跳转到对应页面（按角色判定）；模块接入后将 ready 置真并移除路线图条目。
+// 首页：问候 + 角色快捷入口 + 预约须知。
 PageShell {
     id: root
 
-    title: "首页"
-
     signal navigate(string key)
+
+    readonly property var quickEntries: {
+        var all = [
+            { key: "equipment", name: "设备浏览", desc: "查看设备状态与可预约时段", roles: ["student", "teacher", "admin"] },
+            { key: "myReservations", name: "我的预约", desc: "跟踪审批状态、签到与归还", roles: ["student", "teacher", "admin"] },
+            { key: "profile", name: "个人中心", desc: "维护资料与账号安全", roles: ["student", "teacher", "admin"] },
+            { key: "approval", name: "审批工作台", desc: "处理申请、归还与违约", roles: ["admin"] },
+            { key: "roles", name: "角色管理", desc: "查询账号并调整角色", roles: ["admin"] },
+        ]
+        var list = []
+        for (var i = 0; i < all.length; ++i) {
+            if (all[i].roles.indexOf(viewModel.user.role) >= 0)
+                list.push(all[i])
+        }
+        return list
+    }
+
+    title: "你好，" + (viewModel.user.name || "")
+    subtitle: new Date().toLocaleDateString(Qt.locale("zh_CN"), "yyyy年M月d日 dddd")
 
     ColumnLayout {
         Layout.fillWidth: true
         spacing: 16
 
-        RowLayout {
+        GridLayout {
+            id: quickGrid
             Layout.fillWidth: true
-            spacing: 16
+            columnSpacing: 16
+            rowSpacing: 16
+            // 按可用宽度自适应列数：窄屏自动换行，管理员 5 张卡不再互相挤压。
+            columns: root.width > 0
+                     ? Math.max(1, Math.min(root.quickEntries.length,
+                                            Math.floor(root.width / 220)))
+                     : 1
 
-            SectionCard {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 320
-                Layout.preferredHeight: 216
+            Repeater {
+                model: root.quickEntries
 
-                ColumnLayout {
+                delegate: SectionCard {
+                    id: quickCard
+                    required property var modelData
+
                     Layout.fillWidth: true
-                    spacing: 8
+                    implicitHeight: 108
+                    clickable: true
+                    onClicked: root.navigate(quickCard.modelData.key)
 
-                    Label {
-                        text: "今天是 " + new Date().toLocaleDateString(Qt.locale("zh_CN"), "yyyy年M月d日 dddd")
-                        textFormat: Text.PlainText
-                        color: Theme.textFaint
-                        font.pixelSize: 12
-                    }
-                    Label {
-                        text: "你好，" + (viewModel.user.name || "")
-                        textFormat: Text.PlainText
-                        color: Theme.textPrimary
-                        font.pixelSize: 25
-                        font.bold: true
-                    }
-                    Label {
+                    RowLayout {
                         Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        color: Theme.textMuted
-                        text: viewModel.user.role === "admin"
-                              ? "可以在角色管理中查询账号和调整权限。"
-                              : "账号已登录。设备浏览与预约功能将随后续模块逐步开放。"
-                    }
-                    AppButton {
-                        variant: "filled"
-                        text: viewModel.user.role === "admin" ? "打开角色管理" : "查看个人资料"
-                        onClicked: root.navigate(viewModel.user.role === "admin" ? "roles" : "profile")
-                    }
-                    Item { Layout.fillHeight: true }
-                }
-            }
+                        spacing: 8
 
-            SectionCard {
-                Layout.preferredWidth: 340
-                Layout.preferredHeight: 216
-                title: "快捷入口"
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 4
 
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 2
-
-                    Repeater {
-                        model: [
-                            { key: "equipment", module: "M02", name: "设备浏览", roles: ["student", "teacher", "admin"] },
-                            { key: "myReservations", module: "M03", name: "我的预约", roles: ["student", "teacher", "admin"] },
-                            { key: "notifications", module: "M05", name: "消息中心", roles: ["student", "teacher", "admin"] },
-                        ]
-
-                    delegate: ItemDelegate {
-                        id: entry
-                        required property var modelData
-                        readonly property bool clickable: entry.modelData.roles.indexOf(viewModel.user.role) >= 0
-
-                        Layout.fillWidth: true
-                        implicitHeight: 40
-                        hoverEnabled: true
-                        opacity: clickable ? 1 : 0.55
-                        onClicked: root.navigate(entry.modelData.key)
-
-                        contentItem: RowLayout {
-                            spacing: 8
-
-                            Rectangle {
-                                implicitWidth: 26
-                                implicitHeight: 26
-                                radius: 8
-                                color: entry.clickable ? Theme.tint(Theme.primary, 0.12) : Theme.surfaceHover
-                                Label {
-                                    anchors.centerIn: parent
-                                    text: entry.modelData.module
-                                    textFormat: Text.PlainText
-                                    color: entry.clickable ? Theme.primary : Theme.textFaint
-                                    font.pixelSize: 10
-                                    font.bold: true
-                                }
-                            }
                             Label {
                                 Layout.fillWidth: true
-                                text: entry.modelData.name
+                                text: quickCard.modelData.name
                                 textFormat: Text.PlainText
-                                color: entry.clickable ? Theme.textPrimary : Theme.textFaint
-                                font.pixelSize: 14
+                                elide: Text.ElideRight
+                                color: Theme.textPrimary
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontBody
+                                font.bold: true
                             }
+
                             Label {
-                                text: entry.modelData.key === "equipment" ? "已开放" : "规划中"
+                                Layout.fillWidth: true
+                                text: quickCard.modelData.desc
                                 textFormat: Text.PlainText
-                                color: entry.modelData.key === "equipment" ? Theme.successForeground : Theme.textFaint
-                                font.pixelSize: 12
-                            }
-                            Label {
-                                text: "›"
-                                textFormat: Text.PlainText
-                                color: Theme.primary
-                                font.pixelSize: 15
+                                elide: Text.ElideRight
+                                color: Theme.textTertiary
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontCaption
                             }
                         }
-                        background: Rectangle {
-                            radius: Theme.radius
-                            color: entry.hovered ? Theme.surfaceHover : "transparent"
+
+                        Label {
+                            text: "›"
+                            textFormat: Text.PlainText
+                            color: Theme.primary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontPageTitle
                         }
-                    }
                     }
                 }
-
-                Item { Layout.fillHeight: true }
             }
         }
 
         SectionCard {
             Layout.fillWidth: true
-            title: "后续模块计划"
+            title: "预约须知"
 
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 2
+                spacing: 10
 
                 Repeater {
                     model: [
-                        { key: "approval", module: "M04", name: "审批与签到归还", desc: "预约审批、签到归还、逾期确认与违约处理", roles: ["admin"] },
-                        { key: "notifications", module: "M05", name: "消息通知", desc: "站内消息、公告发布与已读管理", roles: ["student", "teacher", "admin"] },
-                        { key: "admin", module: "M06", name: "后台管理", desc: "设备台账、实验室管理、账号启停与操作日志", roles: ["admin"] },
-                        { key: "stats", module: "M07", name: "统计报表", desc: "使用率、预约量、违约率与审批通过率图表", roles: ["admin"] },
+                        "可提前 1 到 14 天预约，按 30 分钟为一个时段计时。",
+                        "单次预约时长 30 分钟至 8 小时，需选择首尾相接的连续时段。",
+                        "预约开始前 2 小时以上可自助取消，开始前 2 小时内不可取消。",
+                        "签到窗口为预约开始前后 15 分钟，开始后 15 分钟未签到将记违约。",
+                        "累计违约 3 次将冻结预约权限 30 天，可在个人中心查看解冻时间。",
                     ]
 
-                    delegate: ItemDelegate {
-                        id: plan
+                    delegate: RowLayout {
+                        id: ruleRow
+
                         required property var modelData
-                        readonly property bool clickable: plan.modelData.roles.indexOf(viewModel.user.role) >= 0
 
                         Layout.fillWidth: true
-                        implicitHeight: 46
-                        hoverEnabled: true
-                        opacity: clickable ? 1 : 0.55
-                        onClicked: root.navigate(plan.modelData.key)
+                        spacing: 8
 
-                        contentItem: RowLayout {
-                            spacing: 8
-
-                            Rectangle {
-                                implicitWidth: 26
-                                implicitHeight: 26
-                                radius: 8
-                                color: plan.clickable ? Theme.tint(Theme.primary, 0.12) : Theme.surfaceHover
-                                Label {
-                                    anchors.centerIn: parent
-                                    text: plan.modelData.module
-                                    textFormat: Text.PlainText
-                                    color: plan.clickable ? Theme.primary : Theme.textFaint
-                                    font.pixelSize: 10
-                                    font.bold: true
-                                }
-                            }
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 0
-                                Label {
-                                    text: plan.modelData.name
-                                    textFormat: Text.PlainText
-                                    color: plan.clickable ? Theme.textPrimary : Theme.textFaint
-                                    font.pixelSize: 14
-                                }
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: plan.modelData.desc
-                                    textFormat: Text.PlainText
-                                    elide: Text.ElideRight
-                                    color: Theme.textMuted
-                                    font.pixelSize: 11
-                                }
-                            }
-                            Label {
-                                text: entry.modelData.key === "equipment" ? "已开放" : "规划中"
-                                textFormat: Text.PlainText
-                                color: entry.modelData.key === "equipment" ? Theme.successForeground : Theme.textFaint
-                                font.pixelSize: 12
-                            }
-                            Label {
-                                text: "›"
-                                textFormat: Text.PlainText
-                                color: Theme.primary
-                                font.pixelSize: 15
-                            }
+                        Rectangle {
+                            implicitWidth: 4
+                            implicitHeight: 4
+                            radius: 2
+                            color: Theme.neutralDot
                         }
-                        background: Rectangle {
-                            radius: Theme.radius
-                            color: plan.hovered ? Theme.surfaceHover : "transparent"
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: ruleRow.modelData
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSmall
+                            lineHeight: Theme.lineHeightBody
                         }
                     }
                 }

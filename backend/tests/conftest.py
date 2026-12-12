@@ -14,6 +14,8 @@ DEV_DATABASE = BACKEND_DIR / "data" / "smartlab.sqlite3"
 _TEMP_DIR = Path(tempfile.mkdtemp(prefix="smartlab-tests-"))
 os.environ["SMARTLAB_DB_URL"] = "sqlite:///" + (_TEMP_DIR / "smartlab-test.sqlite3").as_posix()
 os.environ.setdefault("SMARTLAB_JWT_SECRET", secrets.token_urlsafe(48))
+# 测试进程禁用后台违约扫描循环；超时结算经服务函数与 CLI 显式触发。
+os.environ["SMARTLAB_SCHEDULER"] = "0"
 
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import text  # noqa: E402
@@ -24,8 +26,9 @@ from app.services.user_service import initialize  # noqa: E402
 
 # 按外键依赖自子向父清理；t_dict 为参考数据，保留。
 TABLES_TO_CLEAR = (
-    "t_notification_event", "t_res_slot", "t_equipment_custody", "t_reservation", "t_auth_session",
-    "t_operation_log", "t_equipment", "t_lab_open_hour", "t_lab", "t_dept", "t_user",
+    "t_notification_event", "t_violation", "t_approval_log", "t_res_slot", "t_equipment_custody",
+    "t_reservation", "t_auth_session", "t_operation_log", "t_equipment", "t_lab_open_hour",
+    "t_lab", "t_dept", "t_user",
 )
 
 

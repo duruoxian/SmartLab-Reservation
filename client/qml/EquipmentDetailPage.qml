@@ -1,9 +1,11 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import SmartLab.ui
 
-// F04 设备详情与未来 14 天可预约时段日历 —— M02
+// F04 设备详情：≥880px 左右两栏（1280×800 窗口默认双栏），左 320 设备信息、右时段选择。
+// 时段选择保持连续首尾相接校验、slotsEquipmentId 过滤与 prepareDraft 参数不变。
 PageShell {
     id: root
 
@@ -24,6 +26,7 @@ PageShell {
     readonly property var currentDay: (selectedDayIndex >= 0 && selectedDayIndex < slotDays.length)
                                       ? slotDays[selectedDayIndex] : null
     readonly property int maxSelectedSlots: 16
+    readonly property int twoColumnWidth: 880
 
     onCurrentDayChanged: root.selectedSlots = []
 
@@ -48,7 +51,7 @@ PageShell {
         }
         if (clickIndex === lastIndex) {
             current.pop()
-        } else if (clickIndex === lastIndex + 1 && slots[lastIndex].end === slot.start
+        } else if (lastIndex >= 0 && clickIndex === lastIndex + 1 && slots[lastIndex].end === slot.start
                    && current.length < root.maxSelectedSlots) {
             // 仅允许时间首尾相接的相邻槽位，防止午休等停开段被误连选。
             current.push(slot.start)
@@ -84,10 +87,23 @@ PageShell {
         return Math.floor(minutes / 60) + " 小时" + (minutes % 60 > 0 ? " " + (minutes % 60) + " 分钟" : "")
     }
 
-    title: detail.equipment_name ? detail.equipment_name : "设备详情"
-    subtitle: detail.equipment_code
-              ? ("编号：" + detail.equipment_code + " · " + (detail.lab ? detail.lab.lab_name : ""))
-              : "设备基础资料与未来 14 天可预约时段"
+    function selectedRangeText() {
+        if (root.selectedSlots.length === 0)
+            return "未选择时段"
+        var slots = root.currentDay ? root.currentDay.slots : []
+        var first = null
+        var last = null
+        for (var i = 0; i < slots.length; ++i) {
+            if (slots[i].start === root.selectedSlots[0])
+                first = slots[i]
+            if (slots[i].start === root.selectedSlots[root.selectedSlots.length - 1])
+                last = slots[i]
+        }
+        if (first === null || last === null)
+            return "已选 " + root.selectedSlots.length + " 个时段"
+        return "已选 " + first.start + "–" + last.end + " · "
+                + root.durationLabel(root.selectedSlots.length)
+    }
 
     function weekdayName(wd) {
         var names = ["", "周一", "周二", "周三", "周四", "周五", "周六", "周日"]
@@ -120,28 +136,20 @@ PageShell {
         switch (state) {
         case "available": return "可预约"
         case "occupied": return "已占用"
-        case "suspended": return "暂停"
+        case "suspended": return "暂停接单"
         case "past": return "已过期"
-        case "out_of_window": return "窗口外"
+        case "out_of_window": return "超出可预约窗口"
         default: return state || ""
-        }
-    }
-
-    function slotBg(state) {
-        switch (state) {
-        case "available": return Theme.tint(Theme.successForeground, 0.12)
-        case "occupied": return Theme.tint(Theme.primary, 0.12)
-        case "suspended": return Theme.tint(Theme.dangerForeground, 0.10)
-        default: return Theme.surfaceSunken
         }
     }
 
     function slotFg(state) {
         switch (state) {
-        case "available": return Theme.successForeground
-        case "occupied": return Theme.primary
-        case "suspended": return Theme.dangerForeground
-        default: return Theme.textFaint
+        case "occupied": return Theme.textDisabled
+        case "suspended": return Theme.dangerFg
+        case "past": return Theme.textDisabled
+        case "out_of_window": return Theme.textDisabled
+        default: return Theme.textPrimary
         }
     }
 
@@ -158,20 +166,49 @@ PageShell {
         if (root.equipmentId > 0 && root.equipmentId !== root.loadedEquipmentId)
             loadAll()
     }
+
     Component.onCompleted: {
         if (root.equipmentId > 0 && root.equipmentId !== root.loadedEquipmentId)
             loadAll()
     }
 
+    component LegendItem: RowLayout {
+        id: legend
+        property string label: ""
+        property color tone: Theme.neutralDot
+
+        spacing: 4
+
+        Rectangle {
+            implicitWidth: 6
+            implicitHeight: 6
+            radius: 3
+            color: legend.tone
+        }
+
+        Label {
+            text: legend.label
+            textFormat: Text.PlainText
+            color: Theme.textTertiary
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontCaption
+        }
+    }
+
+    title: detail.equipment_name ? detail.equipment_name : "设备详情"
+    subtitle: detail.equipment_code
+              ? ("编号：" + detail.equipment_code + " · " + (detail.lab ? detail.lab.lab_name : ""))
+              : "设备基础资料与未来 14 天可预约时段"
+
     actions: [
         AppButton {
-            variant: "outlined"
+            variant: "ghost"
             compact: true
             text: "返回设备列表"
             onClicked: root.backRequested()
         },
         AppButton {
-            variant: "tonal"
+            variant: "secondary"
             compact: true
             text: (equipmentViewModel.loadingDetail || equipmentViewModel.loadingSlots) ? "刷新中..." : "刷新"
             onClicked: root.loadAll()
@@ -179,7 +216,6 @@ PageShell {
     ]
 
     InfoBanner {
-        Layout.fillWidth: true
         visible: equipmentViewModel.message.length > 0
         message: equipmentViewModel.message
         error: equipmentViewModel.error
@@ -191,152 +227,199 @@ PageShell {
         Layout.fillHeight: true
         clip: true
         contentWidth: width
-        contentHeight: mainColumn.implicitHeight
+        contentHeight: columnsGrid.implicitHeight
         boundsBehavior: Flickable.StopAtBounds
         ScrollIndicator.vertical: ScrollIndicator {}
 
-        ColumnLayout {
-            id: mainColumn
+        GridLayout {
+            id: columnsGrid
             width: parent.width
-            spacing: 14
+            columns: root.width >= root.twoColumnWidth ? 2 : 1
+            columnSpacing: 16
+            rowSpacing: 16
 
             SectionCard {
-                Layout.fillWidth: true
-                title: "设备档案"
+                Layout.fillWidth: columnsGrid.columns === 1
+                Layout.preferredWidth: columnsGrid.columns === 2 ? 320 : -1
+                Layout.maximumWidth: columnsGrid.columns === 2 ? 320 : Number.POSITIVE_INFINITY
+                Layout.alignment: Qt.AlignTop
+                title: "设备信息"
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 10
-                    visible: root.detail.id !== undefined
+                    spacing: 8
 
                     StatusChip {
                         text: root.statusLabel(root.detail.display_status)
                         tone: root.statusTone(root.detail.display_status)
                     }
+
                     StatusChip {
+                        // 详情尚未返回时 detail 为 {}，此时不判定可预约状态。
+                        visible: root.detail.id !== undefined
                         text: root.detail.reservable ? "开放预约" : "当前不可预约"
                         tone: root.detail.reservable ? "success" : "danger"
                     }
-                    Label {
-                        visible: Boolean(!root.detail.reservable && root.detail.suspend_reason)
-                        text: root.detail.suspend_reason === "overdue"
-                              ? "该设备存在逾期未还记录，需管理员确认归还后恢复预约"
-                              : "该设备处于维护或待核验状态，暂不支持新预约"
-                        textFormat: Text.PlainText
-                        color: Theme.dangerForeground
-                        font.pixelSize: 12
-                    }
+
                     Item { Layout.fillWidth: true }
                 }
 
-                GridLayout {
+                Label {
                     Layout.fillWidth: true
-                    columns: 2
-                    columnSpacing: 24
-                    rowSpacing: 8
-
-                    Label { text: "设备编号：" + (root.detail.equipment_code || "-"); textFormat: Text.PlainText; color: Theme.textSecondary; font.pixelSize: 13 }
-                    Label { text: "设备型号：" + (root.detail.model || "-"); textFormat: Text.PlainText; color: Theme.textSecondary; font.pixelSize: 13 }
-                    Label { text: "所属实验室：" + (root.detail.lab ? root.detail.lab.lab_name : "-"); textFormat: Text.PlainText; color: Theme.textSecondary; font.pixelSize: 13 }
-                    Label { text: "设备分类：" + (root.detail.category_name || "-"); textFormat: Text.PlainText; color: Theme.textSecondary; font.pixelSize: 13 }
+                    visible: Boolean(!root.detail.reservable && root.detail.suspend_reason)
+                    text: root.detail.suspend_reason === "overdue"
+                          ? "该设备存在逾期未还记录，需管理员确认归还后恢复预约"
+                          : "该设备处于维护或待核验状态，暂不支持新预约"
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: Theme.dangerFg
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontCaption
                 }
 
-                Label {
+                ColumnLayout {
                     Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
-                    text: "规格参数：" + (root.detail.specifications || "暂无说明")
-                    textFormat: Text.PlainText
-                    color: Theme.textSecondary
-                    font.pixelSize: 13
+                    spacing: 8
+
+                    DetailRow { label: "设备编号"; value: root.detail.equipment_code || "-" }
+                    DetailRow { label: "设备型号"; value: root.detail.model || "-" }
+                    DetailRow { label: "设备分类"; value: root.detail.category_name || "-" }
+                    DetailRow { label: "所属实验室"; value: root.detail.lab ? root.detail.lab.lab_name : "-" }
                 }
-                Label {
+
+                ColumnLayout {
                     Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
-                    text: "使用说明：" + (root.detail.usage_note || "暂无说明")
-                    textFormat: Text.PlainText
-                    color: Theme.textSecondary
-                    font.pixelSize: 13
+                    spacing: 2
+
+                    Label {
+                        text: "规格参数"
+                        textFormat: Text.PlainText
+                        color: Theme.textTertiary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontCaption
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: root.detail.specifications || "暂无说明"
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        color: Theme.textSecondary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSmall
+                        lineHeight: Theme.lineHeightBody
+                    }
                 }
-                Label {
+
+                ColumnLayout {
                     Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
-                    text: "安全须知：" + (root.detail.safety_note || "请遵守实验室安全规范")
-                    textFormat: Text.PlainText
-                    color: Theme.warningForeground
-                    font.pixelSize: 13
+                    spacing: 2
+
+                    Label {
+                        text: "使用说明"
+                        textFormat: Text.PlainText
+                        color: Theme.textTertiary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontCaption
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: root.detail.usage_note || "暂无说明"
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        color: Theme.textSecondary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSmall
+                        lineHeight: Theme.lineHeightBody
+                    }
+                }
+
+                InfoBanner {
+                    message: "安全须知：" + (root.detail.safety_note || "请遵守实验室安全规范")
+                    tone: "warning"
+                    closable: false
                 }
             }
 
             SectionCard {
                 Layout.fillWidth: true
-                title: "未来 14 天可预约时段"
+                Layout.alignment: Qt.AlignTop
+                title: "选择预约时段"
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 12
+                headerActions: [
                     Label {
                         text: "时区：" + (equipmentViewModel.slotsData.time_zone || "Asia/Shanghai")
                         textFormat: Text.PlainText
-                        color: Theme.textMuted
-                        font.pixelSize: 12
-                    }
-                    Item { Layout.fillWidth: true }
-                    StatusChip { text: "可预约"; tone: "success" }
-                    StatusChip { text: "已占用"; tone: "primary" }
-                    StatusChip { text: "暂停"; tone: "danger" }
-                    StatusChip { text: "过期/窗口外"; tone: "neutral" }
-                }
+                        color: Theme.textTertiary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontCaption
+                    },
+                    LegendItem { label: "可预约"; tone: Theme.successDot },
+                    LegendItem { label: "已占用"; tone: Theme.neutralDot },
+                    LegendItem { label: "暂停"; tone: Theme.dangerDot },
+                    LegendItem { label: "不可约"; tone: Theme.textDisabled }
+                ]
 
                 Flickable {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 62
+                    Layout.preferredHeight: 52
                     clip: true
-                    contentWidth: dayTabsRow.implicitWidth
+                    contentWidth: dayRow.implicitWidth
                     contentHeight: height
                     boundsBehavior: Flickable.StopAtBounds
 
                     Row {
-                        id: dayTabsRow
+                        id: dayRow
                         spacing: 8
 
                         Repeater {
                             model: root.slotDays
+
                             delegate: Rectangle {
                                 id: dayTab
+
                                 required property var modelData
                                 required property int index
+
                                 readonly property bool selected: root.selectedDayIndex === index
 
-                                width: 92
-                                height: 54
-                                radius: Theme.radius
-                                color: selected ? Theme.primary : Theme.surfaceSunken
-                                border.color: selected ? Theme.primary : Theme.surfaceBorder
+                                width: 64
+                                height: 52
+                                radius: Theme.radiusMd
+                                color: dayTab.selected ? Theme.primarySoft : Theme.surface
+                                border.color: dayTab.selected ? Theme.primary : Theme.border
+                                border.width: 1
+
+                                ColumnLayout {
+                                    anchors.centerIn: parent
+                                    spacing: 2
+
+                                    Label {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        text: (dayTab.modelData.date || "").slice(5)
+                                        textFormat: Text.PlainText
+                                        color: dayTab.selected ? Theme.primary : Theme.textPrimary
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontSmall
+                                        font.bold: dayTab.selected
+                                    }
+
+                                    Label {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        text: root.weekdayName(dayTab.modelData.weekday)
+                                              + (dayTab.modelData.open ? "" : " · 闭馆")
+                                        textFormat: Text.PlainText
+                                        color: dayTab.selected ? Theme.primary : Theme.textTertiary
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontMicro
+                                    }
+                                }
 
                                 MouseArea {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: root.selectedDayIndex = dayTab.index
-                                }
-
-                                ColumnLayout {
-                                    anchors.centerIn: parent
-                                    spacing: 2
-                                    Label {
-                                        Layout.alignment: Qt.AlignHCenter
-                                        text: (dayTab.modelData.date || "").slice(5)
-                                        textFormat: Text.PlainText
-                                        color: dayTab.selected ? "white" : Theme.textPrimary
-                                        font.pixelSize: 13
-                                        font.bold: true
-                                    }
-                                    Label {
-                                        Layout.alignment: Qt.AlignHCenter
-                                        text: root.weekdayName(dayTab.modelData.weekday) + (dayTab.modelData.open ? "" : " · 闭馆")
-                                        textFormat: Text.PlainText
-                                        color: dayTab.selected ? Qt.rgba(1, 1, 1, 0.85) : Theme.textMuted
-                                        font.pixelSize: 11
-                                    }
                                 }
                             }
                         }
@@ -348,9 +431,9 @@ PageShell {
                     visible: root.currentDay !== null && !root.currentDay.open
                     text: "当日实验室闭馆，无可预约时段。"
                     textFormat: Text.PlainText
-                    color: Theme.textMuted
-                    font.pixelSize: 13
-                    padding: 12
+                    color: Theme.textTertiary
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSmall
                 }
 
                 Flow {
@@ -360,76 +443,92 @@ PageShell {
 
                     Repeater {
                         model: root.currentDay ? root.currentDay.slots : []
+
                         delegate: Rectangle {
                             id: slotCell
+
                             required property var modelData
-                            readonly property bool selected: modelData.state === "available"
-                                                             && root.selectedSlots.indexOf(modelData.start) >= 0
-                            width: 132
-                            height: 46
-                            radius: Theme.radius
-                            color: slotCell.selected ? Theme.primary : root.slotBg(slotCell.modelData.state)
-                            border.color: slotCell.selected ? Theme.primaryPressed : Theme.surfaceBorder
-                            border.width: slotCell.selected ? 2 : 1
+
+                            readonly property bool available: modelData.state === "available"
+                            readonly property bool selected: slotCell.available
+                                                              && root.selectedSlots.indexOf(modelData.start) >= 0
+                            readonly property bool occupied: modelData.state === "occupied"
+                            readonly property bool suspended: modelData.state === "suspended"
+
+                            width: 104
+                            height: 36
+                            radius: Theme.radiusMd
+                            color: slotCell.selected ? Theme.primary
+                                 : slotCell.occupied ? Theme.neutralBg
+                                 : slotCell.suspended ? Theme.dangerBg
+                                 : Theme.transparent
+                            border.color: slotCell.selected ? Theme.primary
+                                        : slotCell.available
+                                          ? (slotHover.hovered ? Theme.primary : Theme.borderStrong)
+                                          : Theme.transparent
+                            border.width: 1
+
+                            HoverHandler {
+                                id: slotHover
+                                cursorShape: slotCell.available ? Qt.PointingHandCursor : Qt.ForbiddenCursor
+                            }
 
                             MouseArea {
                                 anchors.fill: parent
-                                enabled: slotCell.modelData.state === "available"
-                                cursorShape: slotCell.modelData.state === "available"
-                                             ? Qt.PointingHandCursor : Qt.ForbiddenCursor
+                                enabled: slotCell.available
                                 onClicked: root.toggleSlot(slotCell.modelData)
                             }
 
-                            ColumnLayout {
+                            Label {
                                 anchors.centerIn: parent
-                                spacing: 1
-                                Label {
-                                    Layout.alignment: Qt.AlignHCenter
-                                    text: (slotCell.modelData.start || "") + " - " + (slotCell.modelData.end || "")
-                                    textFormat: Text.PlainText
-                                    color: slotCell.selected ? "white" : root.slotFg(slotCell.modelData.state)
-                                    font.pixelSize: 12
-                                    font.bold: true
-                                }
-                                Label {
-                                    Layout.alignment: Qt.AlignHCenter
-                                    text: slotCell.selected ? "已选择"
-                                          : root.slotStateLabel(slotCell.modelData.state)
-                                    textFormat: Text.PlainText
-                                    color: slotCell.selected ? Qt.rgba(1, 1, 1, 0.85)
-                                                             : root.slotFg(slotCell.modelData.state)
-                                    font.pixelSize: 10
-                                }
+                                text: (slotCell.modelData.start || "") + "–" + (slotCell.modelData.end || "")
+                                textFormat: Text.PlainText
+                                color: slotCell.selected ? Theme.textOnPrimary : root.slotFg(slotCell.modelData.state)
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontCaption
+                                font.strikeout: slotCell.occupied
                             }
+
+                            ToolTip.visible: slotHover.hovered && !slotCell.available
+                            ToolTip.delay: 300
+                            ToolTip.text: root.slotStateLabel(slotCell.modelData.state)
                         }
                     }
                 }
 
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    color: Theme.divider
+                }
+
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 12
-                    visible: root.selectedSlots.length > 0
+                    spacing: 8
 
                     Label {
-                        text: "已选 " + root.selectedSlots.length + " 格 · 共 "
-                              + root.durationLabel(root.selectedSlots.length)
-                              + (root.selectedSlots.length >= root.maxSelectedSlots ? "（单次上限 8 小时）" : "")
+                        Layout.fillWidth: true
+                        text: root.selectedRangeText()
                         textFormat: Text.PlainText
+                        elide: Text.ElideRight
                         color: Theme.textSecondary
-                        font.pixelSize: 13
-                        font.bold: true
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSmall
                     }
-                    Item { Layout.fillWidth: true }
+
                     AppButton {
-                        variant: "text"
+                        variant: "ghost"
                         compact: true
-                        text: "清除选择"
+                        text: "清除"
+                        enabled: root.selectedSlots.length > 0
                         onClicked: root.selectedSlots = []
                     }
+
                     AppButton {
                         objectName: "applyReservationButton"
-                        variant: "filled"
+                        variant: "primary"
                         text: "申请预约"
+                        enabled: root.selectedSlots.length > 0
                         onClicked: root.requestReservation()
                     }
                 }

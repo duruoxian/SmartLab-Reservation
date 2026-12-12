@@ -55,6 +55,28 @@ class ReservationStatus(str, Enum):
 class NotificationEventType(str, Enum):
     RESERVATION_CREATED = "reservation_created"
     RESERVATION_CANCELLED = "reservation_cancelled"
+    RESERVATION_APPROVED = "reservation_approved"
+    RESERVATION_REJECTED = "reservation_rejected"
+    RESERVATION_NO_SHOW = "reservation_no_show"
+    RESERVATION_LATE_RETURN = "reservation_late_return"
+    ACCOUNT_FROZEN = "account_frozen"
+    ACCOUNT_UNFROZEN = "account_unfrozen"
+    CUSTODY_RELEASED = "custody_released"
+
+
+class ApprovalDecision(str, Enum):
+    APPROVE = "approve"
+    REJECT = "reject"
+
+
+class ViolationType(str, Enum):
+    NO_SHOW = "no_show"
+    LATE_RETURN = "late_return"
+
+
+class ViolationStatus(str, Enum):
+    OPEN = "open"
+    RESOLVED = "resolved"
 
 
 class NotificationEventStatus(str, Enum):
@@ -88,6 +110,23 @@ class ReasonCode(str, Enum):
     CANCEL_DEADLINE_PASSED = "cancel_deadline_passed"
     DAYS_OUT_OF_RANGE = "days_out_of_range"
     INVALID_FROM_DATE = "invalid_from_date"
+    # M04 审批。
+    SELF_APPROVAL_FORBIDDEN = "self_approval_forbidden"
+    APPROVAL_WINDOW_PASSED = "approval_window_passed"
+    STATUS_CHANGED = "status_changed"
+    OPINION_REQUIRED = "opinion_required"
+    APPLICANT_DISABLED = "applicant_disabled"
+    # M04 签到与归还。
+    STATUS_NOT_CHECKINABLE = "status_not_checkinable"
+    CHECKIN_NOT_OPEN = "checkin_not_open"
+    CHECKIN_WINDOW_CLOSED = "checkin_window_closed"
+    EQUIPMENT_IN_CUSTODY = "equipment_in_custody"
+    RETURN_DEADLINE_PASSED = "return_deadline_passed"
+    STATUS_NOT_RETURNABLE = "status_not_returnable"
+    # M04 实物归还确认与违约。
+    NO_CUSTODY = "no_custody"
+    INVALID_RECEIVED_AT = "invalid_received_at"
+    VIOLATION_NOT_FOUND = "violation_not_found"
 
 
 # 仍然占用设备/计入个人并发额度的预约状态。

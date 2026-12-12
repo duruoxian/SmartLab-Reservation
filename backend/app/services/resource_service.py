@@ -65,6 +65,17 @@ def current_slot_start(now: datetime) -> datetime:
     return current.replace(minute=current.minute - current.minute % SLOT_MINUTES, second=0, microsecond=0)
 
 
+def unavailable_cause(equipment: Equipment, lab: Lab) -> str | None:
+    """设备当前不可审批/不可交接的原因码（归档、实验室停用、维护、停用）；可用时返回 None。"""
+    if equipment.archived_at is not None:
+        return "archived"
+    if not lab.is_active:
+        return "lab_inactive"
+    if equipment.status != EquipmentStatus.ACTIVE.value:
+        return equipment.status
+    return None
+
+
 def open_local_slot_starts(day: date, hours, tz) -> list[datetime]:
     """某实验室日的全部 30 分钟槽起点（本地开放时段 → aware UTC），M02 与 M03 共用。"""
     starts: list[datetime] = []

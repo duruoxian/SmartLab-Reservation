@@ -3,61 +3,63 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import SmartLab.ui
 
-// 业务结果提示条：绑定 message / error；用户可点 × 关闭（closed 信号）。
+// 业务结果提示条：tone = info / success / warning / danger；error 等同 danger。
+// closable 为假时（冻结横幅、安全须知）不显示关闭按钮。
 Rectangle {
     id: banner
 
     property string message: ""
     property bool error: false
+    property string tone: "success"
+    property bool closable: true
     signal closed()
 
+    readonly property string resolvedTone: banner.error ? "danger" : banner.tone
+    readonly property color toneFg: banner.resolvedTone === "danger" ? Theme.dangerFg
+                                  : banner.resolvedTone === "warning" ? Theme.warningFg
+                                  : banner.resolvedTone === "success" ? Theme.successFg
+                                  : Theme.primary
+    readonly property color toneBg: banner.resolvedTone === "danger" ? Theme.dangerBg
+                                  : banner.resolvedTone === "warning" ? Theme.warningBg
+                                  : banner.resolvedTone === "success" ? Theme.successBg
+                                  : Theme.primarySoft
+    readonly property color toneBorder: banner.resolvedTone === "danger" ? Theme.dangerBorder
+                                      : banner.resolvedTone === "warning" ? Theme.warningBorder
+                                      : banner.resolvedTone === "success" ? Theme.successBorder
+                                      : Theme.primaryBorder
+
     Layout.fillWidth: true
-    Layout.preferredHeight: Math.max(42, text.implicitHeight + 18)
-    radius: Theme.radius
-    color: banner.error ? Theme.dangerBackground : Theme.successBackground
+    implicitHeight: Math.max(40, messageLabel.implicitHeight + 20)
+    radius: Theme.radiusMd
+    color: banner.toneBg
+    border.color: banner.toneBorder
+    border.width: 1
 
-    Rectangle {
-        anchors.left: parent.left
-        anchors.leftMargin: 8
-        anchors.verticalCenter: parent.verticalCenter
-        implicitWidth: 4
-        implicitHeight: parent.height - 16
-        radius: 2
-        color: banner.error ? Theme.dangerForeground : Theme.successForeground
-    }
-
-    Label {
-        id: text
+    RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 18
-        anchors.rightMargin: 44
-        text: banner.message
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        verticalAlignment: Text.AlignVCenter
-        color: banner.error ? Theme.dangerForeground : Theme.successForeground
-    }
+        anchors.leftMargin: 12
+        anchors.rightMargin: banner.closable ? 6 : 12
+        spacing: 8
 
-    Rectangle {
-        anchors.right: parent.right
-        anchors.rightMargin: 10
-        anchors.verticalCenter: parent.verticalCenter
-        implicitWidth: 24
-        implicitHeight: 24
-        radius: 12
-        color: closeArea.containsMouse ? Qt.rgba(0, 0, 0, 0.07) : "transparent"
         Label {
-            anchors.centerIn: parent
-            text: "×"
+            id: messageLabel
+            Layout.fillWidth: true
+            text: banner.message
             textFormat: Text.PlainText
-            color: banner.error ? Theme.dangerForeground : Theme.successForeground
-            font.pixelSize: 14
+            wrapMode: Text.Wrap
+            color: banner.toneFg
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSmall
+            lineHeight: Theme.lineHeightBody
         }
-        MouseArea {
-            id: closeArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
+
+        AppButton {
+            visible: banner.closable
+            variant: "ghost"
+            compact: true
+            implicitWidth: 26
+            implicitHeight: 26
+            text: "×"
             onClicked: banner.closed()
         }
     }

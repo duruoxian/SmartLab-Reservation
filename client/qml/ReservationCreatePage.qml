@@ -3,9 +3,8 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import SmartLab.ui
 
-// F05 预约申请页 —— M03
-// 由设备详情页（F04）选定连续可用槽位后进入；展示设备摘要、日期与起止时间选择、用途填写，
-// 提交（幂等 request_key）成功后清空草稿并跳转我的预约（F06）；冲突时保留用途并刷新时段。
+// F05 预约申请：单列 640 宽单卡三段式（设备 / 时间 / 用途）。
+// 由 F04 选定连续时段后进入；保留草稿、冲突刷新、200 字截断与提交后清空用途。
 PageShell {
     id: root
 
@@ -18,7 +17,6 @@ PageShell {
     // 时段数据仅确属当前设备时可用，避免串台。
     readonly property bool slotsReady: equipmentViewModel.slotsEquipmentId === root.equipmentId
     readonly property var slotDays: root.slotsReady ? (equipmentViewModel.slotDays || []) : []
-    property int selectedDayIndex: 0
     readonly property var currentDay: (selectedDayIndex >= 0 && selectedDayIndex < slotDays.length)
                                       ? slotDays[selectedDayIndex] : null
     readonly property var daySlots: currentDay ? currentDay.slots : []
@@ -31,6 +29,8 @@ PageShell {
     }
     readonly property var endOptions: buildEndOptions(root.startTime)
     readonly property int maxSlots: 16
+
+    property int selectedDayIndex: 0
     property string startTime: ""
     property string endTime: ""
     property string purpose: ""
@@ -63,7 +63,7 @@ PageShell {
             return root.startTime.length > 0 ? "请选择结束时间" : "请选择起止时间"
         var minutes = (count + 1) * 30
         return Math.floor(minutes / 60) + " 小时"
-               + (minutes % 60 > 0 ? " " + (minutes % 60) + " 分钟" : "")
+                + (minutes % 60 > 0 ? " " + (minutes % 60) + " 分钟" : "")
     }
 
     function syncTimeCombos() {
@@ -136,11 +136,10 @@ PageShell {
               ? (draft.equipment_name + "（" + draft.equipment_code + "）· "
                  + (draft.lab_name || "") + " · 时长 30 分钟～8 小时")
               : "从设备详情选择可用时段后进入"
-    badge: "M03"
 
     actions: [
         AppButton {
-            variant: "outlined"
+            variant: "ghost"
             compact: true
             text: "返回设备详情"
             onClicked: root.backRequested()
@@ -148,7 +147,6 @@ PageShell {
     ]
 
     InfoBanner {
-        Layout.fillWidth: true
         visible: reservationViewModel.message.length > 0
         message: reservationViewModel.message
         error: reservationViewModel.error
@@ -171,192 +169,247 @@ PageShell {
 
     EmptyState {
         visible: !root.hasDraft
-        module: "M03"
         title: "尚未选择时段"
         description: "请先在设备详情页选择日期与连续可用时段，再进入本页提交申请。"
         note: "单次预约时长 30 分钟～8 小时；距开始 2 小时以上可自助取消。"
+        actionText: "返回设备详情"
+        onActionTriggered: root.backRequested()
     }
 
-    SectionCard {
+    // 960×640 最小窗口下表单高于可视区，整卡置于 Flickable 保证提交按钮可滚动到位。
+    Flickable {
+        id: formScroller
         visible: root.hasDraft
         Layout.fillWidth: true
-        title: "预约时段"
+        Layout.fillHeight: true
+        clip: true
+        contentWidth: width
+        contentHeight: formCard.implicitHeight
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollIndicator.vertical: ScrollIndicator {}
 
-        GridLayout {
-            Layout.fillWidth: true
-            columns: 2
-            columnSpacing: 24
-            rowSpacing: 12
-
-            ColumnLayout {
-                spacing: 5
-                Layout.fillWidth: true
-                Label {
-                    text: "预约日期"
-                    color: Theme.textSecondary
-                    font.pixelSize: 13
-                    textFormat: Text.PlainText
-                }
-                AppComboBox {
-                    id: dayCombo
-                    objectName: "dayCombo"
-                    Layout.fillWidth: true
-                    model: root.slotDays
-                    textRole: "date"
-                    displayText: currentDay
-                                 ? (currentDay.date + " " + weekdayName(currentDay.weekday)
-                                    + (currentDay.open ? "" : " · 闭馆")) : "请选择日期"
-                    onActivated: function (index) {
-                        applyDay(index)
-                        syncDraft()
-                    }
-                }
-            }
+        SectionCard {
+            id: formCard
+            width: Math.min(formScroller.width, 640)
+            x: Math.max(0, (formScroller.width - width) / 2)
 
             ColumnLayout {
-                spacing: 5
                 Layout.fillWidth: true
+                spacing: 10
+
                 Label {
-                    text: "时长"
+                    text: "设备信息"
+                    textFormat: Text.PlainText
                     color: Theme.textSecondary
-                    font.pixelSize: 13
-                    textFormat: Text.PlainText
-                }
-                Label {
-                    Layout.preferredHeight: Theme.fieldHeight
-                    Layout.fillWidth: true
-                    verticalAlignment: Text.AlignVCenter
-                    text: root.durationLabel()
-                    textFormat: Text.PlainText
-                    color: Theme.textPrimary
-                    font.pixelSize: 14
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSmall
                     font.bold: true
                 }
+
+                DetailRow { label: "设备"; value: root.draft.equipment_name || "-" }
+                DetailRow { label: "编号"; value: root.draft.equipment_code || "-" }
+                DetailRow { label: "实验室"; value: root.draft.lab_name || "-" }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.topMargin: 4
+                Layout.bottomMargin: 4
+                Layout.preferredHeight: 1
+                color: Theme.divider
             }
 
             ColumnLayout {
-                spacing: 5
                 Layout.fillWidth: true
+                spacing: 10
+
                 Label {
-                    text: "开始时间"
-                    color: Theme.textSecondary
-                    font.pixelSize: 13
+                    text: "时间"
                     textFormat: Text.PlainText
+                    color: Theme.textSecondary
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSmall
+                    font.bold: true
                 }
-                AppComboBox {
-                    id: startCombo
-                    objectName: "startCombo"
+
+                ColumnLayout {
                     Layout.fillWidth: true
-                    model: root.startOptions
-                    enabled: root.startOptions.length > 0
-                    displayText: root.startTime.length > 0 ? root.startTime
-                                 : (enabled ? "请选择" : "当日无可约时段")
-                    onActivated: function (index) {
-                        root.startTime = root.startOptions[index] || ""
-                        if (root.endOptions.indexOf(root.endTime) < 0)
-                            root.endTime = root.endOptions.length > 0 ? root.endOptions[0] : ""
-                        syncTimeCombos()
-                        syncDraft()
+                    spacing: 6
+
+                    Label {
+                        text: "预约日期"
+                        textFormat: Text.PlainText
+                        color: Theme.textSecondary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSmall
+                    }
+
+                    AppComboBox {
+                        id: dayCombo
+                        objectName: "dayCombo"
+                        Layout.fillWidth: true
+                        model: root.slotDays
+                        textRole: "date"
+                        Accessible.name: "预约日期"
+                        displayText: root.currentDay
+                                     ? (root.currentDay.date + " " + root.weekdayName(root.currentDay.weekday)
+                                        + (root.currentDay.open ? "" : " · 闭馆")) : "请选择日期"
+                        onActivated: function (index) {
+                            applyDay(index)
+                            syncDraft()
+                        }
                     }
                 }
+
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: 2
+                    columnSpacing: 16
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        Label {
+                            text: "开始时间"
+                            textFormat: Text.PlainText
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSmall
+                        }
+
+                        AppComboBox {
+                            id: startCombo
+                            objectName: "startCombo"
+                            Layout.fillWidth: true
+                            model: root.startOptions
+                            enabled: root.startOptions.length > 0
+                            Accessible.name: "开始时间"
+                            displayText: root.startTime.length > 0 ? root.startTime
+                                         : (enabled ? "请选择" : "当日无可约时段")
+                            onActivated: function (index) {
+                                root.startTime = root.startOptions[index] || ""
+                                if (root.endOptions.indexOf(root.endTime) < 0)
+                                    root.endTime = root.endOptions.length > 0 ? root.endOptions[0] : ""
+                                syncTimeCombos()
+                                syncDraft()
+                            }
+                        }
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        Label {
+                            text: "结束时间"
+                            textFormat: Text.PlainText
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSmall
+                        }
+
+                        AppComboBox {
+                            id: endCombo
+                            objectName: "endCombo"
+                            Layout.fillWidth: true
+                            model: root.endOptions
+                            enabled: root.startTime.length > 0
+                            Accessible.name: "结束时间"
+                            displayText: root.endTime.length > 0 ? root.endTime
+                                         : (enabled ? "请选择" : "请先选择开始时间")
+                            onActivated: function (index) {
+                                root.endTime = root.endOptions[index] || ""
+                                syncDraft()
+                            }
+                        }
+                    }
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    text: "时长：" + root.durationLabel()
+                    textFormat: Text.PlainText
+                    color: Theme.textTertiary
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontCaption
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    visible: daySlots.length > 0 && root.startOptions.length === 0
+                    text: "当日可选时段均已被占用或不可预约，请更换日期。"
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: Theme.dangerFg
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSmall
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.topMargin: 4
+                Layout.bottomMargin: 4
+                Layout.preferredHeight: 1
+                color: Theme.divider
             }
 
             ColumnLayout {
-                spacing: 5
                 Layout.fillWidth: true
+                spacing: 8
+
                 Label {
-                    text: "结束时间"
+                    text: "用途"
+                    textFormat: Text.PlainText
                     color: Theme.textSecondary
-                    font.pixelSize: 13
-                    textFormat: Text.PlainText
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSmall
+                    font.bold: true
                 }
-                AppComboBox {
-                    id: endCombo
-                    objectName: "endCombo"
+
+                AppTextArea {
+                    id: purposeInput
+                    objectName: "purposeInput"
                     Layout.fillWidth: true
-                    model: root.endOptions
-                    enabled: root.startTime.length > 0
-                    displayText: root.endTime.length > 0 ? root.endTime
-                                 : (enabled ? "请选择" : "请先选择开始时间")
-                    onActivated: function (index) {
-                        root.endTime = root.endOptions[index] || ""
-                        syncDraft()
+                    Layout.preferredHeight: 120
+                    maxLength: 200
+                    placeholderText: "请简述实验或使用用途（1～200 字，提交后不可修改）"
+                    onTextChanged: root.purpose = text
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: "提交后进入待审批状态；三个有效预约达上限后不可再申请。"
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        color: Theme.textTertiary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontCaption
+                    }
+
+                    Label {
+                        text: root.purpose.length + " / 200"
+                        textFormat: Text.PlainText
+                        color: Theme.textTertiary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontCaption
                     }
                 }
-            }
-        }
 
-        Label {
-            Layout.fillWidth: true
-            visible: daySlots.length > 0 && root.startOptions.length === 0
-            text: "当日可选时段均已被占用或不可预约，请更换日期。"
-            textFormat: Text.PlainText
-            color: Theme.dangerForeground
-            font.pixelSize: 13
-        }
-    }
-
-    SectionCard {
-        visible: root.hasDraft
-        Layout.fillWidth: true
-        title: "预约用途"
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 6
-
-            TextArea {
-                id: purposeInput
-                objectName: "purposeInput"
-                Layout.fillWidth: true
-                Layout.preferredHeight: 96
-                wrapMode: TextEdit.WordWrap
-                placeholderText: "请简述实验或使用用途（1～200 字，提交后不可修改）"
-                placeholderTextColor: Theme.inputPlaceholder
-                color: Theme.inputText
-                font.pixelSize: 14
-                onTextChanged: {
-                    if (text.length > 200) {
-                        var pos = cursorPosition
-                        text = text.slice(0, 200)
-                        cursorPosition = Math.min(pos, 200)
-                    }
-                    root.purpose = text
+                AppButton {
+                    objectName: "submitReservationButton"
+                    Layout.alignment: Qt.AlignRight
+                    Layout.topMargin: 4
+                    variant: "primary"
+                    text: reservationViewModel.submitting ? "提交中..." : "提交预约申请"
+                    enabled: !reservationViewModel.submitting && root.purpose.trim().length > 0
+                             && root.startTime.length > 0 && root.endTime.length > 0
+                    onClicked: reservationViewModel.submitReservation(root.purpose)
                 }
-
-                background: Rectangle {
-                    radius: Theme.radius
-                    color: Theme.surface
-                    border.color: purposeInput.activeFocus ? Theme.primaryFocus : Theme.inputBorder
-                    border.width: purposeInput.activeFocus ? 2 : 1
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                Label {
-                    text: "提交后进入待审批状态；三个有效预约达上限后不可再申请。"
-                    textFormat: Text.PlainText
-                    color: Theme.textMuted
-                    font.pixelSize: 12
-                }
-                Item { Layout.fillWidth: true }
-                Label {
-                    text: root.purpose.length + " / 200"
-                    textFormat: Text.PlainText
-                    color: Theme.textMuted
-                    font.pixelSize: 12
-                }
-            }
-
-            AppButton {
-                objectName: "submitReservationButton"
-                Layout.alignment: Qt.AlignRight
-                variant: "filled"
-                text: reservationViewModel.submitting ? "提交中..." : "提交预约申请"
-                enabled: !reservationViewModel.submitting && root.purpose.trim().length > 0
-                         && root.startTime.length > 0 && root.endTime.length > 0
-                onClicked: reservationViewModel.submitReservation(root.purpose)
             }
         }
     }

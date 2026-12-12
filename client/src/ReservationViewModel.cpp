@@ -7,6 +7,7 @@
 
 namespace {
 constexpr int kMaxPurposeLength = 200;
+constexpr int kMaxNoteLength = 100;
 constexpr int kPageSize = 10;
 
 QString slotKey(const QString &date, const QString &start, const QString &end, const QString &purpose) {
@@ -40,7 +41,7 @@ void ReservationViewModel::reset() {
     total_ = 0;
     page_ = 1;
     pageSize_ = kPageSize;
-    cancellingIds_.clear();
+    actingIds_.clear();
     submitting_ = false;
     loadingList_ = false;
     emit draftChanged();
@@ -187,9 +188,9 @@ void ReservationViewModel::loadMyReservations(int page, const QString &status) {
 }
 
 void ReservationViewModel::cancelReservation(int reservationId, const QString &reason) {
-    if (reservationId <= 0 || cancellingIds_.contains(reservationId))
+    if (reservationId <= 0 || actingIds_.contains(reservationId))
         return;
-    cancellingIds_.insert(reservationId);
+    actingIds_.insert(reservationId);
     emit reservationsChanged();
 
     QJsonObject body;
@@ -199,7 +200,7 @@ void ReservationViewModel::cancelReservation(int reservationId, const QString &r
 
     api_->send("PUT", QStringLiteral("/api/reservations/%1/cancel").arg(reservationId), body, true,
                [this, reservationId](const ApiResult &result) {
-        cancellingIds_.remove(reservationId);
+        actingIds_.remove(reservationId);
         emit reservationsChanged();
         if (result.aborted)
             return;
@@ -215,5 +216,70 @@ void ReservationViewModel::cancelReservation(int reservationId, const QString &r
         setMessage(QStringLiteral("预约已取消，占用的时段已释放。"));
         emit cancelled(reservationId);
         loadMyReservations(page_, lastStatus_);
+    });
+}
+
+void ReservationViewModel::finishUsage(int reservationId, const ApiResult &result,
+                                       const QString &successMessage) {
+    actingIds_.remove(reservationId);
+    emit reservationsChanged();
+    if (result.aborted)
+        return;
+    if (result.code == 0) {
+        // 签到/归还各自幂等（replayed），网络超时后可安全重试。
+        setMessage(result.message, true);
+        return;
+    }
+    if (!result.ok()) {
+        setMessage(result.message, true);
+        const QString reason = result.data.toObject().value("reason").toString();
+        // 服务端已完成超时结算（扫描器未跟上）：提示后自动刷新列表呈现最新状态。
+        if (result.code == 409 && (reason == QStringLiteral("checkin_window_closed")
+                                   || reason == QStringLiteral("return_deadline_passed"))) {
+            emit conflictOccurred(reason);
+            loadMyReservations(page_, lastStatus_);
+        }
+        return;
+    }
+    setMessage(result.data.toObject().value("replayed").toBool()
+                   ? QStringLiteral("该操作此前已生效，已为您刷新记录。")
+                   : successMessage);
+}
+
+void ReservationViewModel::checkIn(int reservationId) {
+    if (reservationId <= 0 || actingIds_.contains(reservationId))
+        return;
+    actingIds_.insert(reservationId);
+    emit reservationsChanged();
+
+    api_->send("PUT", QStringLiteral("/api/reservations/%1/checkin").arg(reservationId), {}, true,
+               [this, reservationId](const ApiResult &result) {
+        finishUsage(reservationId, result, QStringLiteral("签到成功，设备已交接，请注意按时归还。"));
+        if (result.ok()) {
+            emit checkedIn(reservationId);
+            loadMyReservations(page_, lastStatus_);
+        }
+    });
+}
+
+void ReservationViewModel::returnReservation(int reservationId, const QString &conditionNote) {
+    if (reservationId <= 0 || actingIds_.contains(reservationId))
+        return;
+    const QString trimmed = conditionNote.trimmed();
+    if (trimmed.isEmpty()) {
+        setMessage(QStringLiteral("请填写设备状况说明。"), true);
+        return;
+    }
+    actingIds_.insert(reservationId);
+    emit reservationsChanged();
+
+    QJsonObject body{{QStringLiteral("condition_note"), trimmed.left(kMaxNoteLength)}};
+    api_->send("PUT", QStringLiteral("/api/reservations/%1/return").arg(reservationId), body, true,
+               [this, reservationId](const ApiResult &result) {
+        finishUsage(reservationId, result, QStringLiteral("归还成功，感谢规范使用实验室设备。"));
+        if (result.ok()) {
+            emit returned(reservationId);
+            loadMyReservations(page_, lastStatus_);
+        }
     });
 }
