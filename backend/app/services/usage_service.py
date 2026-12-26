@@ -94,6 +94,10 @@ def _check_in(db: Session, user, reservation_id: int) -> dict:
         raise ApiError(409, "设备当前不可交接",
                        _reason(ReasonCode.EQUIPMENT_UNAVAILABLE, cause=cause))
     custody = resource_repo.custodies(db, [equipment.id]).get(equipment.id)
+    from app.repos.teaching_repo import open_loans
+
+    if open_loans(db, [equipment.id]):
+        raise ApiError(409, "教学领用设备尚未归还", {"reason": "teaching_custody"})
     if custody is not None:
         raise ApiError(409, "设备实物尚被其他预约持有，暂不能签到",
                        _reason(ReasonCode.EQUIPMENT_IN_CUSTODY))

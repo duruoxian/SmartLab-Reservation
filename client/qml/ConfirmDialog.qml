@@ -27,7 +27,7 @@ Dialog {
     header: null
     footer: null
     topPadding: 0
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    closePolicy: Popup.CloseOnEscape
 
     Overlay.modal: Rectangle { color: Theme.scrim }
 

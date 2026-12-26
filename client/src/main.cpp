@@ -1,13 +1,17 @@
 #include "ApiClient.h"
 #include "ApprovalViewModel.h"
 #include "EquipmentViewModel.h"
+#include "NotificationViewModel.h"
 #include "ReservationViewModel.h"
 #include "UserViewModel.h"
+#include "WorkspaceApi.h"
+#include <QApplication>
 
 #include <QCommandLineOption>
 #include <QCommandLineParser>
 #include <QGuiApplication>
 #include <QHostAddress>
+#include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
@@ -23,7 +27,8 @@ bool isLoopbackHost(const QString &host) {
 }  // namespace
 
 int main(int argc, char **argv) {
-    QGuiApplication app(argc, argv);
+    QApplication app(argc, argv);
+    app.setWindowIcon(QIcon(QStringLiteral(":/smartlab/assets/smartlab.png")));
     app.setApplicationName(QStringLiteral("SmartLab"));
     app.setApplicationDisplayName(QStringLiteral("智约实验室设备预约系统"));
     app.setApplicationVersion(QStringLiteral("0.1.0"));
@@ -51,10 +56,12 @@ int main(int argc, char **argv) {
     }
 
     ApiClient apiClient(address);
+    WorkspaceApi workspaceApi(&apiClient);
     UserViewModel userViewModel(&apiClient);
     EquipmentViewModel equipmentViewModel(&apiClient);
     ReservationViewModel reservationViewModel(&apiClient);
     ApprovalViewModel approvalViewModel(&apiClient);
+    NotificationViewModel notificationViewModel(&apiClient);
     QObject::connect(&userViewModel, &UserViewModel::userChanged, &equipmentViewModel, [&]() {
         if (!userViewModel.loggedIn())
             equipmentViewModel.reset();
@@ -67,13 +74,21 @@ int main(int argc, char **argv) {
         if (!userViewModel.loggedIn())
             approvalViewModel.reset();
     });
+    QObject::connect(&userViewModel, &UserViewModel::userChanged, &notificationViewModel, [&]() {
+        if (userViewModel.loggedIn())
+            notificationViewModel.start();
+        else
+            notificationViewModel.reset();
+    });
 
     QQmlApplicationEngine engine;
+    engine.rootContext()->setContextProperty("workspaceApi", &workspaceApi);
     engine.rootContext()->setContextProperty("viewModel", &userViewModel);
     engine.rootContext()->setContextProperty("equipmentViewModel", &equipmentViewModel);
     engine.rootContext()->setContextProperty("reservationViewModel", &reservationViewModel);
     engine.rootContext()->setContextProperty("approvalViewModel", &approvalViewModel);
-    engine.load(QUrl(QStringLiteral("qrc:/SmartLab/ui/qml/Main.qml")));
+    engine.rootContext()->setContextProperty("notificationViewModel", &notificationViewModel);
+    engine.load(QUrl(QStringLiteral("qrc:/qt/qml/SmartLab/ui/qml/Main.qml")));
     if (engine.rootObjects().isEmpty())
         return 1;
     return app.exec();

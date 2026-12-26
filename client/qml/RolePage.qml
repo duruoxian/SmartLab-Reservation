@@ -112,7 +112,7 @@ PageShell {
             Label {
                 anchors.centerIn: parent
                 visible: viewModel.accounts.length === 0
-                text: viewModel.busy ? "正在加载账号…" : "没有匹配的账号"
+                text: viewModel.loadingAccounts ? "正在加载账号…" : "没有匹配的账号"
                 textFormat: Text.PlainText
                 color: Theme.textTertiary
                 font.family: Theme.fontFamily

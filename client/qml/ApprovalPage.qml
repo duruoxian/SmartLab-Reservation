@@ -33,6 +33,7 @@ PageShell {
         { key: "late_return", label: "逾期未归还" },
     ]
     readonly property var tabModel: [
+        { key: "all", label: "全部" },
         { key: "pending", label: "待审批" },
         { key: "custody", label: "实物待归还" },
         { key: "violations", label: "违约记录" },
@@ -77,11 +78,19 @@ PageShell {
         return "当前不可批准"
     }
 
-    Component.onCompleted: {
+    function loadAll() {
+        root.custodyFilter = "all"
+        root.violationStatusFilter = ""
+        root.violationTypeFilter = ""
+        holdFilter.currentIndex = 0
+        violationStateFilter.currentIndex = 0
+        violationTypeFilter.currentIndex = 0
         approvalViewModel.loadPending(1)
         approvalViewModel.loadCustodies(1, "all")
         approvalViewModel.loadViolations(1)
     }
+
+    Component.onCompleted: loadAll()
 
     title: "审批工作台"
     subtitle: "待审批裁定、实物归还确认与违约处置（待审超 2 个工作日自动提醒）"
@@ -111,597 +120,644 @@ PageShell {
             custody: approvalViewModel.custodyTotal,
             violations: approvalViewModel.violationTotal
         })
-        onCurrentIndexChanged: root.tabIndex = currentIndex
+        onCurrentIndexChanged: {
+            if (currentIndex < 0 || root.tabIndex === currentIndex)
+                return
+            root.tabIndex = currentIndex
+            if (currentIndex === 0)
+                root.loadAll()
+            approvalBody.contentItem.contentY = 0
+        }
     }
 
-    // 标签 1：待审批
-    ColumnLayout {
+    ScrollView {
+        id: approvalBody
         Layout.fillWidth: true
         Layout.fillHeight: true
-        visible: root.tabIndex === 0
-        spacing: 12
+        clip: true
+        contentWidth: availableWidth
+        contentHeight: sections.height
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 8
+        ColumnLayout {
+            id: sections
+            width: approvalBody.availableWidth
+            height: root.tabIndex === 0 ? implicitHeight : approvalBody.availableHeight
+            spacing: 20
 
-            Label {
-                Layout.fillWidth: true
-                text: "共 " + approvalViewModel.pendingTotal + " 条待审批 · 教师优先"
-                textFormat: Text.PlainText
-                color: Theme.textTertiary
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontCaption
-            }
-        }
-
-        SectionCard {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            flush: true
-
-            Item {
+            // 标签 1：待审批
+            ColumnLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                implicitHeight: 320
+                visible: root.tabIndex === 0 || root.tabIndex === 1
+                Layout.preferredHeight: root.tabIndex === 0 ? 355 : -1
+                spacing: 12
 
                 Label {
-                    anchors.centerIn: parent
-                    visible: !approvalViewModel.loadingPending
-                             && approvalViewModel.pendingItems.length === 0
-                    text: "暂无待审批申请"
-                    textFormat: Text.PlainText
-                    color: Theme.textTertiary
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
+                    visible: root.tabIndex === 0
+                    text: "待审批"
+                    color: Theme.textPrimary
+                    font.bold: true
                 }
 
-                ListView {
-                    id: pendingList
-                    anchors.fill: parent
-                    clip: true
-                    model: approvalViewModel.pendingItems
-                    ScrollIndicator.vertical: ScrollIndicator {}
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
 
-                    delegate: ListRow {
-                        id: pendingRow
+                    Label {
+                        Layout.fillWidth: true
+                        text: "共 " + approvalViewModel.pendingTotal + " 条待审批 · 教师优先"
+                        textFormat: Text.PlainText
+                        color: Theme.textTertiary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontCaption
+                    }
+                }
 
-                        required property var modelData
+                SectionCard {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    flush: true
 
-                        readonly property bool deciding:
-                            approvalViewModel.decidingIds.indexOf(modelData.id) >= 0
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        implicitHeight: 320
 
-                        width: ListView.view ? ListView.view.width : 0
+                        Label {
+                            anchors.centerIn: parent
+                            visible: !approvalViewModel.loadingPending
+                                     && approvalViewModel.pendingItems.length === 0
+                            text: "暂无待审批申请"
+                            textFormat: Text.PlainText
+                            color: Theme.textTertiary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontBody
+                        }
 
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 4
+                        ListView {
+                            id: pendingList
+                            anchors.fill: parent
+                            clip: true
+                            model: approvalViewModel.pendingItems
+                            ScrollIndicator.vertical: ScrollIndicator {}
 
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 8
+                            delegate: ListRow {
+                                id: pendingRow
+
+                                required property var modelData
+
+                                readonly property bool deciding:
+                                    approvalViewModel.decidingIds.indexOf(modelData.id) >= 0
+
+                                width: ListView.view ? ListView.view.width : 0
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 4
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+
+                                        Label {
+                                            Layout.maximumWidth: 220
+                                            text: pendingRow.modelData.applicant
+                                                  ? pendingRow.modelData.applicant.name : ""
+                                            textFormat: Text.PlainText
+                                            elide: Text.ElideRight
+                                            color: Theme.textPrimary
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: Theme.fontBody
+                                            font.weight: Font.Medium
+                                        }
+
+                                        Label {
+                                            text: pendingRow.modelData.applicant
+                                                  ? root.roleLabel(pendingRow.modelData.applicant.role) : ""
+                                            textFormat: Text.PlainText
+                                            color: Theme.textTertiary
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: Theme.fontCaption
+                                        }
+
+                                        StatusChip {
+                                            visible: Boolean(pendingRow.modelData.teacher_priority)
+                                            text: "教师优先"
+                                            tone: "primary"
+                                        }
+
+                                        StatusChip {
+                                            visible: Boolean(pendingRow.modelData.expired)
+                                            text: "已过可批时段"
+                                            tone: "danger"
+                                        }
+
+                                        StatusChip {
+                                            visible: !pendingRow.modelData.expired
+                                                     && Boolean(pendingRow.modelData.review_overdue)
+                                            text: "超 " + (pendingRow.modelData.pending_workdays || 0) + " 个工作日"
+                                            tone: "warning"
+                                        }
+
+                                        Item { Layout.fillWidth: true }
+
+                                        Label {
+                                            text: (pendingRow.modelData.date || "") + "  "
+                                                  + (pendingRow.modelData.start_time || "") + "–"
+                                                  + (pendingRow.modelData.end_time || "")
+                                            textFormat: Text.PlainText
+                                            color: Theme.textSecondary
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: Theme.fontSmall
+                                        }
+                                    }
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: (pendingRow.modelData.equipment
+                                               ? pendingRow.modelData.equipment.equipment_name : "")
+                                              + (pendingRow.modelData.equipment && pendingRow.modelData.equipment.lab
+                                                 ? " · " + pendingRow.modelData.equipment.lab.lab_name : "")
+                                              + (pendingRow.modelData.reservation_no
+                                                 ? " · " + pendingRow.modelData.reservation_no : "")
+                                        textFormat: Text.PlainText
+                                        elide: Text.ElideRight
+                                        color: Theme.textTertiary
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontCaption
+                                    }
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: "用途：" + (pendingRow.modelData.purpose || "")
+                                        textFormat: Text.PlainText
+                                        wrapMode: Text.Wrap
+                                        maximumLineCount: 2
+                                        elide: Text.ElideRight
+                                        color: Theme.textSecondary
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontSmall
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+
+                                        Label {
+                                            text: "提交于 " + (pendingRow.modelData.created_at_local || "")
+                                            textFormat: Text.PlainText
+                                            color: Theme.textTertiary
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: Theme.fontCaption
+                                        }
+
+                                        Label {
+                                            Layout.fillWidth: true
+                                            visible: !pendingRow.modelData.approvable
+                                            text: "不可批准："
+                                                  + root.blockReasonLabel(pendingRow.modelData.approve_block_reason)
+                                            textFormat: Text.PlainText
+                                            elide: Text.ElideRight
+                                            color: Theme.dangerFg
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: Theme.fontCaption
+                                        }
+
+                                        Item {
+                                            Layout.fillWidth: true
+                                            visible: Boolean(pendingRow.modelData.approvable)
+                                        }
+
+                                        AppButton {
+                                            objectName: "approveButton" + pendingRow.modelData.id
+                                            variant: "primary"
+                                            compact: true
+                                            enabled: Boolean(pendingRow.modelData.approvable)
+                                                     && !pendingRow.deciding
+                                            text: pendingRow.deciding ? "处理中..." : "通过"
+                                            onClicked: {
+                                                approveDialog.reservationId = pendingRow.modelData.id
+                                                approveDialog.cardLabel = pendingRow.modelData.equipment
+                                                    ? pendingRow.modelData.equipment.equipment_name : ""
+                                                approveDialog.inputText = ""
+                                                approveDialog.open()
+                                            }
+                                        }
+
+                                        AppButton {
+                                            objectName: "rejectButton" + pendingRow.modelData.id
+                                            variant: "danger"
+                                            compact: true
+                                            // 驳回仅要求填写意见，不受 approvable（窗口 / 设备 / 申请人状态）阻断。
+                                            enabled: !pendingRow.deciding
+                                            text: pendingRow.deciding ? "驳回中..." : "驳回"
+                                            onClicked: {
+                                                rejectDialog.reservationId = pendingRow.modelData.id
+                                                rejectDialog.cardLabel = pendingRow.modelData.equipment
+                                                    ? pendingRow.modelData.equipment.equipment_name : ""
+                                                rejectDialog.inputText = ""
+                                                rejectDialog.open()
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 1
+                        color: Theme.divider
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 16
+                        Layout.rightMargin: 16
+                        Layout.topMargin: 10
+                        Layout.bottomMargin: 10
+
+                        PaginationBar {
+                            total: approvalViewModel.pendingTotal
+                            page: approvalViewModel.pendingPage
+                            hasMore: approvalViewModel.pendingHasMore
+                            busy: approvalViewModel.loadingPending
+                            onPageRequested: function (p) { approvalViewModel.loadPending(p) }
+                        }
+                    }
+                }
+            }
+
+            // 标签 2：实物待归还
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                visible: root.tabIndex === 0 || root.tabIndex === 2
+                Layout.preferredHeight: root.tabIndex === 0 ? 355 : -1
+                spacing: 12
+
+                Label {
+                    visible: root.tabIndex === 0
+                    text: "实物待归还"
+                    color: Theme.textPrimary
+                    font.bold: true
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Label {
+                        text: "使用中 " + (approvalViewModel.custodyCounts.in_use || 0)
+                              + " · 逾期 " + (approvalViewModel.custodyCounts.overdue || 0)
+                              + " · 管理员处置 " + (approvalViewModel.custodyCounts.admin_pending || 0)
+                        textFormat: Text.PlainText
+                        color: Theme.textTertiary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontCaption
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    AppComboBox {
+                        id: holdFilter
+                        objectName: "holdFilter"
+                        Accessible.name: "持有类型筛选"
+                        Layout.preferredWidth: 150
+                        model: root.holdFilters
+                        textRole: "label"
+                        onActivated: function (index) {
+                            root.custodyFilter = root.holdFilters[index].key
+                            approvalViewModel.loadCustodies(1, root.custodyFilter)
+                        }
+                    }
+                }
+
+                SectionCard {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    flush: true
+
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        implicitHeight: 320
+
+                        Label {
+                            anchors.centerIn: parent
+                            visible: !approvalViewModel.loadingCustodies
+                                     && approvalViewModel.custodyItems.length === 0
+                            text: "当前没有待归还的设备实物"
+                            textFormat: Text.PlainText
+                            color: Theme.textTertiary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontBody
+                        }
+
+                        ListView {
+                            id: custodyList
+                            anchors.fill: parent
+                            clip: true
+                            model: approvalViewModel.custodyItems
+                            ScrollIndicator.vertical: ScrollIndicator {}
+
+                            delegate: ListRow {
+                                id: custodyRow
+
+                                required property var modelData
+
+                                readonly property bool confirming:
+                                    approvalViewModel.confirmingIds.indexOf(modelData.reservation_id) >= 0
+
+                                width: ListView.view ? ListView.view.width : 0
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+
+                                    Label {
+                                        Layout.maximumWidth: 300
+                                        text: custodyRow.modelData.equipment
+                                              ? custodyRow.modelData.equipment.equipment_name : ""
+                                        textFormat: Text.PlainText
+                                        elide: Text.ElideRight
+                                        color: Theme.textPrimary
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontBody
+                                        font.weight: Font.Medium
+                                    }
+
+                                    StatusChip {
+                                        text: root.custodyChipLabel(custodyRow.modelData)
+                                        tone: root.custodyChipTone(custodyRow.modelData)
+                                    }
+
+                                    Item { Layout.fillWidth: true }
+
+                                    AppButton {
+                                        objectName: "confirmReturnButton" + custodyRow.modelData.reservation_id
+                                        variant: "primary"
+                                        compact: true
+                                        enabled: !custodyRow.confirming
+                                        text: custodyRow.confirming ? "确认中..." : "确认归还"
+                                        onClicked: {
+                                            root.confirmReturnId = custodyRow.modelData.reservation_id
+                                            returnDialog.cardLabel = custodyRow.modelData.equipment
+                                                ? custodyRow.modelData.equipment.equipment_name : ""
+                                            returnDialog.open()
+                                        }
+                                    }
+                                }
 
                                 Label {
-                                    Layout.maximumWidth: 220
-                                    text: pendingRow.modelData.applicant
-                                          ? pendingRow.modelData.applicant.name : ""
+                                    Layout.fillWidth: true
+                                    text: (custodyRow.modelData.holder
+                                           ? custodyRow.modelData.holder.name + "（"
+                                             + custodyRow.modelData.holder.user_no + "）" : "")
+                                          + " · 应还 " + (custodyRow.modelData.end_at_local
+                                                          || custodyRow.modelData.end_at || "")
+                                          + " · 持有自 " + (custodyRow.modelData.held_at_local
+                                                           || custodyRow.modelData.held_at || "")
                                     textFormat: Text.PlainText
                                     elide: Text.ElideRight
-                                    color: Theme.textPrimary
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontBody
-                                    font.weight: Font.Medium
-                                }
-
-                                Label {
-                                    text: pendingRow.modelData.applicant
-                                          ? root.roleLabel(pendingRow.modelData.applicant.role) : ""
-                                    textFormat: Text.PlainText
                                     color: Theme.textTertiary
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontCaption
-                                }
-
-                                StatusChip {
-                                    visible: Boolean(pendingRow.modelData.teacher_priority)
-                                    text: "教师优先"
-                                    tone: "primary"
-                                }
-
-                                StatusChip {
-                                    visible: Boolean(pendingRow.modelData.expired)
-                                    text: "已过可批时段"
-                                    tone: "danger"
-                                }
-
-                                StatusChip {
-                                    visible: !pendingRow.modelData.expired
-                                             && Boolean(pendingRow.modelData.review_overdue)
-                                    text: "超 " + (pendingRow.modelData.pending_workdays || 0) + " 个工作日"
-                                    tone: "warning"
-                                }
-
-                                Item { Layout.fillWidth: true }
-
-                                Label {
-                                    text: (pendingRow.modelData.date || "") + "  "
-                                          + (pendingRow.modelData.start_time || "") + "–"
-                                          + (pendingRow.modelData.end_time || "")
-                                    textFormat: Text.PlainText
-                                    color: Theme.textSecondary
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSmall
                                 }
                             }
+                        }
+                    }
 
-                            Label {
-                                Layout.fillWidth: true
-                                text: (pendingRow.modelData.equipment
-                                       ? pendingRow.modelData.equipment.equipment_name : "")
-                                      + (pendingRow.modelData.equipment && pendingRow.modelData.equipment.lab
-                                         ? " · " + pendingRow.modelData.equipment.lab.lab_name : "")
-                                      + (pendingRow.modelData.reservation_no
-                                         ? " · " + pendingRow.modelData.reservation_no : "")
-                                textFormat: Text.PlainText
-                                elide: Text.ElideRight
-                                color: Theme.textTertiary
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontCaption
-                            }
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 1
+                        color: Theme.divider
+                    }
 
-                            Label {
-                                Layout.fillWidth: true
-                                text: "用途：" + (pendingRow.modelData.purpose || "")
-                                textFormat: Text.PlainText
-                                wrapMode: Text.Wrap
-                                maximumLineCount: 2
-                                elide: Text.ElideRight
-                                color: Theme.textSecondary
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSmall
-                            }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 16
+                        Layout.rightMargin: 16
+                        Layout.topMargin: 10
+                        Layout.bottomMargin: 10
 
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 8
-
-                                Label {
-                                    text: "提交于 " + (pendingRow.modelData.created_at_local || "")
-                                    textFormat: Text.PlainText
-                                    color: Theme.textTertiary
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontCaption
-                                }
-
-                                Label {
-                                    Layout.fillWidth: true
-                                    visible: !pendingRow.modelData.approvable
-                                    text: "不可批准："
-                                          + root.blockReasonLabel(pendingRow.modelData.approve_block_reason)
-                                    textFormat: Text.PlainText
-                                    elide: Text.ElideRight
-                                    color: Theme.dangerFg
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontCaption
-                                }
-
-                                Item {
-                                    Layout.fillWidth: true
-                                    visible: Boolean(pendingRow.modelData.approvable)
-                                }
-
-                                AppButton {
-                                    objectName: "approveButton" + pendingRow.modelData.id
-                                    variant: "primary"
-                                    compact: true
-                                    enabled: Boolean(pendingRow.modelData.approvable)
-                                             && !pendingRow.deciding
-                                    text: pendingRow.deciding ? "处理中..." : "通过"
-                                    onClicked: {
-                                        approveDialog.reservationId = pendingRow.modelData.id
-                                        approveDialog.cardLabel = pendingRow.modelData.equipment
-                                            ? pendingRow.modelData.equipment.equipment_name : ""
-                                        approveDialog.inputText = ""
-                                        approveDialog.open()
-                                    }
-                                }
-
-                                AppButton {
-                                    objectName: "rejectButton" + pendingRow.modelData.id
-                                    variant: "danger"
-                                    compact: true
-                                    // 驳回仅要求填写意见，不受 approvable（窗口 / 设备 / 申请人状态）阻断。
-                                    enabled: !pendingRow.deciding
-                                    text: pendingRow.deciding ? "驳回中..." : "驳回"
-                                    onClicked: {
-                                        rejectDialog.reservationId = pendingRow.modelData.id
-                                        rejectDialog.cardLabel = pendingRow.modelData.equipment
-                                            ? pendingRow.modelData.equipment.equipment_name : ""
-                                        rejectDialog.inputText = ""
-                                        rejectDialog.open()
-                                    }
-                                }
+                        PaginationBar {
+                            total: approvalViewModel.custodyTotal
+                            page: approvalViewModel.custodyPage
+                            hasMore: approvalViewModel.custodyHasMore
+                            busy: approvalViewModel.loadingCustodies
+                            onPageRequested: function (p) {
+                                approvalViewModel.loadCustodies(p, root.custodyFilter)
                             }
                         }
                     }
                 }
             }
 
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 1
-                color: Theme.divider
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.leftMargin: 16
-                Layout.rightMargin: 16
-                Layout.topMargin: 10
-                Layout.bottomMargin: 10
-
-                PaginationBar {
-                    total: approvalViewModel.pendingTotal
-                    page: approvalViewModel.pendingPage
-                    hasMore: approvalViewModel.pendingHasMore
-                    busy: approvalViewModel.loadingPending
-                    onPageRequested: function (p) { approvalViewModel.loadPending(p) }
-                }
-            }
-        }
-    }
-
-    // 标签 2：实物待归还
-    ColumnLayout {
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        visible: root.tabIndex === 1
-        spacing: 12
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 8
-
-            Label {
-                text: "使用中 " + (approvalViewModel.custodyCounts.in_use || 0)
-                      + " · 逾期 " + (approvalViewModel.custodyCounts.overdue || 0)
-                      + " · 管理员处置 " + (approvalViewModel.custodyCounts.admin_pending || 0)
-                textFormat: Text.PlainText
-                color: Theme.textTertiary
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontCaption
-            }
-
-            Item { Layout.fillWidth: true }
-
-            AppComboBox {
-                id: holdFilter
-                objectName: "holdFilter"
-                Accessible.name: "持有类型筛选"
-                Layout.preferredWidth: 150
-                model: root.holdFilters
-                textRole: "label"
-                onActivated: function (index) {
-                    root.custodyFilter = root.holdFilters[index].key
-                    approvalViewModel.loadCustodies(1, root.custodyFilter)
-                }
-            }
-        }
-
-        SectionCard {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            flush: true
-
-            Item {
+            // 标签 3：违约记录
+            ColumnLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                implicitHeight: 320
+                visible: root.tabIndex === 0 || root.tabIndex === 3
+                Layout.preferredHeight: root.tabIndex === 0 ? 355 : -1
+                spacing: 12
 
                 Label {
-                    anchors.centerIn: parent
-                    visible: !approvalViewModel.loadingCustodies
-                             && approvalViewModel.custodyItems.length === 0
-                    text: "当前没有待归还的设备实物"
-                    textFormat: Text.PlainText
-                    color: Theme.textTertiary
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
+                    visible: root.tabIndex === 0
+                    text: "违约记录"
+                    color: Theme.textPrimary
+                    font.bold: true
                 }
 
-                ListView {
-                    id: custodyList
-                    anchors.fill: parent
-                    clip: true
-                    model: approvalViewModel.custodyItems
-                    ScrollIndicator.vertical: ScrollIndicator {}
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
 
-                    delegate: ListRow {
-                        id: custodyRow
-
-                        required property var modelData
-
-                        readonly property bool confirming:
-                            approvalViewModel.confirmingIds.indexOf(modelData.reservation_id) >= 0
-
-                        width: ListView.view ? ListView.view.width : 0
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 8
-
-                            Label {
-                                Layout.maximumWidth: 300
-                                text: custodyRow.modelData.equipment
-                                      ? custodyRow.modelData.equipment.equipment_name : ""
-                                textFormat: Text.PlainText
-                                elide: Text.ElideRight
-                                color: Theme.textPrimary
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontBody
-                                font.weight: Font.Medium
-                            }
-
-                            StatusChip {
-                                text: root.custodyChipLabel(custodyRow.modelData)
-                                tone: root.custodyChipTone(custodyRow.modelData)
-                            }
-
-                            Item { Layout.fillWidth: true }
-
-                            AppButton {
-                                objectName: "confirmReturnButton" + custodyRow.modelData.reservation_id
-                                variant: "primary"
-                                compact: true
-                                enabled: !custodyRow.confirming
-                                text: custodyRow.confirming ? "确认中..." : "确认归还"
-                                onClicked: {
-                                    root.confirmReturnId = custodyRow.modelData.reservation_id
-                                    returnDialog.cardLabel = custodyRow.modelData.equipment
-                                        ? custodyRow.modelData.equipment.equipment_name : ""
-                                    returnDialog.open()
-                                }
-                            }
+                    AppComboBox {
+                        id: violationStateFilter
+                        objectName: "violationStateFilter"
+                        Accessible.name: "违约状态筛选"
+                        Layout.preferredWidth: 130
+                        model: root.violationStates
+                        textRole: "label"
+                        onActivated: function (index) {
+                            root.violationStatusFilter = root.violationStates[index].key
+                            approvalViewModel.loadViolations(1, "", root.violationStatusFilter,
+                                                             root.violationTypeFilter)
                         }
+                    }
+
+                    AppComboBox {
+                        id: violationTypeFilter
+                        objectName: "violationTypeFilter"
+                        Accessible.name: "违约类型筛选"
+                        Layout.preferredWidth: 130
+                        model: root.violationTypes
+                        textRole: "label"
+                        onActivated: function (index) {
+                            root.violationTypeFilter = root.violationTypes[index].key
+                            approvalViewModel.loadViolations(1, "", root.violationStatusFilter,
+                                                             root.violationTypeFilter)
+                        }
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    Label {
+                        text: "共 " + approvalViewModel.violationTotal + " 条"
+                        textFormat: Text.PlainText
+                        color: Theme.textTertiary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontCaption
+                    }
+                }
+
+                SectionCard {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    flush: true
+
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        implicitHeight: 320
 
                         Label {
-                            Layout.fillWidth: true
-                            text: (custodyRow.modelData.holder
-                                   ? custodyRow.modelData.holder.name + "（"
-                                     + custodyRow.modelData.holder.user_no + "）" : "")
-                                  + " · 应还 " + (custodyRow.modelData.end_at_local
-                                                  || custodyRow.modelData.end_at || "")
-                                  + " · 持有自 " + (custodyRow.modelData.held_at_local
-                                                   || custodyRow.modelData.held_at || "")
+                            anchors.centerIn: parent
+                            visible: !approvalViewModel.loadingViolations
+                                     && approvalViewModel.violations.length === 0
+                            text: "暂无违约记录"
                             textFormat: Text.PlainText
-                            elide: Text.ElideRight
                             color: Theme.textTertiary
                             font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSmall
-                        }
-                    }
-                }
-            }
-
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 1
-                color: Theme.divider
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.leftMargin: 16
-                Layout.rightMargin: 16
-                Layout.topMargin: 10
-                Layout.bottomMargin: 10
-
-                PaginationBar {
-                    total: approvalViewModel.custodyTotal
-                    page: approvalViewModel.custodyPage
-                    hasMore: approvalViewModel.custodyHasMore
-                    busy: approvalViewModel.loadingCustodies
-                    onPageRequested: function (p) {
-                        approvalViewModel.loadCustodies(p, root.custodyFilter)
-                    }
-                }
-            }
-        }
-    }
-
-    // 标签 3：违约记录
-    ColumnLayout {
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        visible: root.tabIndex === 2
-        spacing: 12
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 8
-
-            AppComboBox {
-                id: violationStateFilter
-                objectName: "violationStateFilter"
-                Accessible.name: "违约状态筛选"
-                Layout.preferredWidth: 130
-                model: root.violationStates
-                textRole: "label"
-                onActivated: function (index) {
-                    root.violationStatusFilter = root.violationStates[index].key
-                    approvalViewModel.loadViolations(1, "", root.violationStatusFilter,
-                                                     root.violationTypeFilter)
-                }
-            }
-
-            AppComboBox {
-                id: violationTypeFilter
-                objectName: "violationTypeFilter"
-                Accessible.name: "违约类型筛选"
-                Layout.preferredWidth: 130
-                model: root.violationTypes
-                textRole: "label"
-                onActivated: function (index) {
-                    root.violationTypeFilter = root.violationTypes[index].key
-                    approvalViewModel.loadViolations(1, "", root.violationStatusFilter,
-                                                     root.violationTypeFilter)
-                }
-            }
-
-            Item { Layout.fillWidth: true }
-
-            Label {
-                text: "共 " + approvalViewModel.violationTotal + " 条"
-                textFormat: Text.PlainText
-                color: Theme.textTertiary
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontCaption
-            }
-        }
-
-        SectionCard {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            flush: true
-
-            Item {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                implicitHeight: 320
-
-                Label {
-                    anchors.centerIn: parent
-                    visible: !approvalViewModel.loadingViolations
-                             && approvalViewModel.violations.length === 0
-                    text: "暂无违约记录"
-                    textFormat: Text.PlainText
-                    color: Theme.textTertiary
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
-                }
-
-                ListView {
-                    id: violationList
-                    anchors.fill: parent
-                    clip: true
-                    model: approvalViewModel.violations
-                    ScrollIndicator.vertical: ScrollIndicator {}
-
-                    delegate: ListRow {
-                        id: violationRow
-
-                        required property var modelData
-
-                        readonly property bool relieving:
-                            approvalViewModel.relievingIds.indexOf(modelData.id) >= 0
-                        readonly property bool open_: modelData.status === "open"
-
-                        width: ListView.view ? ListView.view.width : 0
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 8
-
-                            Label {
-                                Layout.maximumWidth: 260
-                                text: violationRow.modelData.applicant
-                                      ? violationRow.modelData.applicant.name : ""
-                                textFormat: Text.PlainText
-                                elide: Text.ElideRight
-                                color: Theme.textPrimary
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontBody
-                                font.weight: Font.Medium
-                            }
-
-                            StatusChip {
-                                text: violationRow.modelData.violation_type === "no_show"
-                                      ? "未签到" : "逾期未归还"
-                                tone: "danger"
-                            }
-
-                            StatusChip {
-                                text: violationRow.open_ ? "待处理" : "已解除"
-                                tone: violationRow.open_ ? "warning" : "neutral"
-                            }
-
-                            Item { Layout.fillWidth: true }
-
-                            Label {
-                                text: "发生 " + (violationRow.modelData.occurred_at_local
-                                                || violationRow.modelData.occurred_at || "")
-                                textFormat: Text.PlainText
-                                color: Theme.textTertiary
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontCaption
-                            }
+                            font.pixelSize: Theme.fontBody
                         }
 
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 8
+                        ListView {
+                            id: violationList
+                            anchors.fill: parent
+                            clip: true
+                            model: approvalViewModel.violations
+                            ScrollIndicator.vertical: ScrollIndicator {}
 
-                            Label {
-                                Layout.fillWidth: true
-                                text: (violationRow.modelData.equipment
-                                       ? violationRow.modelData.equipment.equipment_name : "")
-                                      + (violationRow.modelData.reservation_no
-                                         ? " · " + violationRow.modelData.reservation_no : "")
-                                      + (violationRow.modelData.status === "resolved"
-                                         ? " · 解除：" + (violationRow.modelData.resolver_name || "")
-                                           + (violationRow.modelData.resolved_at_local
-                                              ? " 于 " + violationRow.modelData.resolved_at_local : "")
-                                           + (violationRow.modelData.resolution_note
-                                              ? " · " + violationRow.modelData.resolution_note : "")
-                                         : "")
-                                textFormat: Text.PlainText
-                                elide: Text.ElideRight
-                                color: Theme.textTertiary
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSmall
-                            }
+                            delegate: ListRow {
+                                id: violationRow
 
-                            AppButton {
-                                objectName: "relieveButton" + violationRow.modelData.id
-                                variant: "secondary"
-                                compact: true
-                                visible: violationRow.open_
-                                enabled: !violationRow.relieving
-                                text: violationRow.relieving ? "解除中..." : "解除冻结"
-                                onClicked: {
-                                    relieveDialog.violationId = violationRow.modelData.id
-                                    relieveDialog.cardLabel = violationRow.modelData.applicant
-                                        ? violationRow.modelData.applicant.name : ""
-                                    relieveDialog.inputText = ""
-                                    relieveDialog.open()
+                                required property var modelData
+
+                                readonly property bool relieving:
+                                    approvalViewModel.relievingIds.indexOf(modelData.id) >= 0
+                                readonly property bool open_: modelData.status === "open"
+
+                                width: ListView.view ? ListView.view.width : 0
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+
+                                    Label {
+                                        Layout.maximumWidth: 260
+                                        text: violationRow.modelData.applicant
+                                              ? violationRow.modelData.applicant.name : ""
+                                        textFormat: Text.PlainText
+                                        elide: Text.ElideRight
+                                        color: Theme.textPrimary
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontBody
+                                        font.weight: Font.Medium
+                                    }
+
+                                    StatusChip {
+                                        text: violationRow.modelData.violation_type === "no_show"
+                                              ? "未签到" : "逾期未归还"
+                                        tone: "danger"
+                                    }
+
+                                    StatusChip {
+                                        text: violationRow.open_ ? "待处理" : "已解除"
+                                        tone: violationRow.open_ ? "warning" : "neutral"
+                                    }
+
+                                    Item { Layout.fillWidth: true }
+
+                                    Label {
+                                        text: "发生 " + (violationRow.modelData.occurred_at_local
+                                                        || violationRow.modelData.occurred_at || "")
+                                        textFormat: Text.PlainText
+                                        color: Theme.textTertiary
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontCaption
+                                    }
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: (violationRow.modelData.equipment
+                                               ? violationRow.modelData.equipment.equipment_name : "")
+                                              + (violationRow.modelData.reservation_no
+                                                 ? " · " + violationRow.modelData.reservation_no : "")
+                                              + (violationRow.modelData.status === "resolved"
+                                                 ? " · 解除：" + (violationRow.modelData.resolver_name || "")
+                                                   + (violationRow.modelData.resolved_at_local
+                                                      ? " 于 " + violationRow.modelData.resolved_at_local : "")
+                                                   + (violationRow.modelData.resolution_note
+                                                      ? " · " + violationRow.modelData.resolution_note : "")
+                                                 : "")
+                                        textFormat: Text.PlainText
+                                        elide: Text.ElideRight
+                                        color: Theme.textTertiary
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontSmall
+                                    }
+
+                                    AppButton {
+                                        objectName: "relieveButton" + violationRow.modelData.id
+                                        variant: "secondary"
+                                        compact: true
+                                        visible: violationRow.open_
+                                        enabled: !violationRow.relieving
+                                        text: violationRow.relieving ? "解除中..." : "解除冻结"
+                                        onClicked: {
+                                            relieveDialog.violationId = violationRow.modelData.id
+                                            relieveDialog.cardLabel = violationRow.modelData.applicant
+                                                ? violationRow.modelData.applicant.name : ""
+                                            relieveDialog.inputText = ""
+                                            relieveDialog.open()
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
-                }
-            }
 
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 1
-                color: Theme.divider
-            }
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 1
+                        color: Theme.divider
+                    }
 
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.leftMargin: 16
-                Layout.rightMargin: 16
-                Layout.topMargin: 10
-                Layout.bottomMargin: 10
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 16
+                        Layout.rightMargin: 16
+                        Layout.topMargin: 10
+                        Layout.bottomMargin: 10
 
-                PaginationBar {
-                    total: approvalViewModel.violationTotal
-                    page: approvalViewModel.violationPage
-                    hasMore: approvalViewModel.violationHasMore
-                    busy: approvalViewModel.loadingViolations
-                    onPageRequested: function (p) {
-                        approvalViewModel.loadViolations(p, "", root.violationStatusFilter,
-                                                         root.violationTypeFilter)
+                        PaginationBar {
+                            total: approvalViewModel.violationTotal
+                            page: approvalViewModel.violationPage
+                            hasMore: approvalViewModel.violationHasMore
+                            busy: approvalViewModel.loadingViolations
+                            onPageRequested: function (p) {
+                                approvalViewModel.loadViolations(p, "", root.violationStatusFilter,
+                                                                 root.violationTypeFilter)
+                            }
+                        }
                     }
                 }
             }

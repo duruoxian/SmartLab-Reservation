@@ -73,7 +73,7 @@ PageShell {
 
     function applyDay(index) {
         root.selectedDayIndex = index
-        dayCombo.currentIndex = index
+        bookingDate.text = root.currentDay?.date || ""
         var day = root.currentDay
         if (day === null) {
             root.startTime = ""
@@ -87,6 +87,17 @@ PageShell {
         root.startTime = available.length > 0 ? available[0].start : ""
         root.endTime = root.endOptions.length > 0 ? root.endOptions[0] : ""
         syncTimeCombos()
+    }
+
+    function applyTypedDate(date) {
+        const index = slotDays.findIndex(day => day.date === date)
+        if (index < 0)
+            return false
+        if (index !== selectedDayIndex) {
+            applyDay(index)
+            syncDraft()
+        }
+        return true
     }
 
     function syncDraft() {
@@ -109,7 +120,6 @@ PageShell {
             }
         }
         root.selectedDayIndex = index
-        dayCombo.currentIndex = index
         applyDay(index)
         // 草稿带来的起止时间仍可用时优先沿用。
         if (root.startOptions.indexOf(draft.start_time) >= 0) {
@@ -244,20 +254,26 @@ PageShell {
                         font.pixelSize: Theme.fontSmall
                     }
 
-                    AppComboBox {
-                        id: dayCombo
-                        objectName: "dayCombo"
+                    DateInput {
+                        id: bookingDate
+                        objectName: "bookingDate"
                         Layout.fillWidth: true
-                        model: root.slotDays
-                        textRole: "date"
-                        Accessible.name: "预约日期"
-                        displayText: root.currentDay
-                                     ? (root.currentDay.date + " " + root.weekdayName(root.currentDay.weekday)
-                                        + (root.currentDay.open ? "" : " · 闭馆")) : "请选择日期"
-                        onActivated: function (index) {
-                            applyDay(index)
-                            syncDraft()
-                        }
+                        label: "预约日期"
+                        optional: false
+                        enabled: root.slotDays.length > 0
+                        earliest: root.slotDays[0]?.date || ""
+                        latest: root.slotDays[root.slotDays.length - 1]?.date || ""
+                        onPicked: date => root.applyTypedDate(date)
+                        onAccepted: root.applyTypedDate(text)
+                    }
+                    Label {
+                        visible: bookingDate.enabled
+                        text: bookingDate.valid
+                            ? (root.currentDay?.date === bookingDate.text && !root.currentDay.open
+                               ? "该日实验室关闭" : "输入后按 Enter 应用")
+                            : "请在设备的 14 天可预约窗口内选择日期"
+                        color: bookingDate.valid ? Theme.textTertiary : Theme.dangerFg
+                        font.pixelSize: Theme.fontCaption
                     }
                 }
 
@@ -406,7 +422,7 @@ PageShell {
                     Layout.topMargin: 4
                     variant: "primary"
                     text: reservationViewModel.submitting ? "提交中..." : "提交预约申请"
-                    enabled: !reservationViewModel.submitting && root.purpose.trim().length > 0
+                    enabled: bookingDate.text === root.currentDay?.date && !reservationViewModel.submitting && root.purpose.trim().length > 0
                              && root.startTime.length > 0 && root.endTime.length > 0
                     onClicked: reservationViewModel.submitReservation(root.purpose)
                 }

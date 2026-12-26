@@ -8,7 +8,7 @@ import time
 import jwt
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import case, update
+from sqlalchemy import case, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import JWT_ALGORITHM, JWT_EXPIRE_SECONDS, JWT_SECRET, PBKDF2_ITERATIONS, SALT_BYTES
@@ -103,6 +103,29 @@ def get_current_user(
     db.commit()
     request.state.session_id = payload["sid"]
     request.state.next_token = create_token(user.id, user.role, payload["sid"], now)
+    return user
+
+
+def get_current_user_passive(
+    cred: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    db: Session = Depends(get_db),
+) -> User:
+    """被动鉴权：仅校验令牌、账号与空闲会话，不写活动时间、不续签、不写审计。"""
+    if cred is None:
+        raise unauthorized()
+    payload = decode_token(cred.credentials)
+    now = int(time.time())
+    user = db.get(User, payload["user_id"])
+    if user is None:
+        raise unauthorized("登录已失效，请重新登录")
+    if user.status != AccountStatus.ENABLED:
+        raise account_disabled()
+    alive = db.scalar(select(AuthSession.sid).where(
+        AuthSession.sid == payload["sid"], AuthSession.user_id == user.id,
+        AuthSession.last_activity_at > now - JWT_EXPIRE_SECONDS))
+    if alive is None:
+        raise unauthorized("登录已失效，请重新登录")
+    db.rollback()
     return user
 
 

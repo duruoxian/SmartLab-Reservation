@@ -5,12 +5,15 @@ import QtQuick
 // 业务 QML 不得再写颜色字面量、渐变或阴影，统一引用本单例。
 QtObject {
     // 画布与表面
-    readonly property color canvas: "#F7F8FA"
+    readonly property color canvas: "#F3F6FB"
+    readonly property color brandPanel: "#152B62"
+    readonly property color brandPanelEnd: "#234685"
+    readonly property color brandMuted: "#CFDAF5"
     readonly property color surface: "#FFFFFF"
     readonly property color surfaceMuted: "#F9FAFB"
     readonly property color surfaceHover: "#F3F4F6"
     readonly property color surfacePressed: "#E5E7EB"
-    readonly property color sidebar: "#FBFBFC"
+    readonly property color sidebar: "#FFFFFF"
     readonly property color transparent: "transparent"
 
     // 边框与分隔线

@@ -26,9 +26,11 @@ from app.services.user_service import initialize  # noqa: E402
 
 # 按外键依赖自子向父清理；t_dict 为参考数据，保留。
 TABLES_TO_CLEAR = (
-    "t_notification_event", "t_violation", "t_approval_log", "t_res_slot", "t_equipment_custody",
-    "t_reservation", "t_auth_session", "t_operation_log", "t_equipment", "t_lab_open_hour",
-    "t_lab", "t_dept", "t_user",
+    "t_teaching_loan", "t_teaching_change", "t_teaching_session", "t_teaching_plan",
+    "t_teaching_assignment", "t_teaching_term",
+    "t_notification", "t_notification_event", "t_violation", "t_approval_log", "t_res_slot",
+    "t_equipment_custody", "t_reservation", "t_auth_session", "t_operation_log", "t_equipment",
+    "t_lab_open_hour", "t_lab", "t_dept", "t_user",
 )
 
 

@@ -332,3 +332,86 @@ INSERT INTO t_dict (type, code, name, sort_order) VALUES
   ('equipment_category', 'embedded', '嵌入式开发', 30),
   ('equipment_category', 'instrument', '仪器仪表', 40),
   ('equipment_category', 'other', '其他', 50);
+
+-- M08 teaching resources
+
+CREATE TABLE t_teaching_term (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  name VARCHAR(80) NOT NULL,
+  starts_on DATE NOT NULL,
+  ends_on DATE NOT NULL,
+  PRIMARY KEY (id),
+  CONSTRAINT ck_teach_term_dates CHECK (starts_on <= ends_on),
+  UNIQUE KEY uq_teach_term_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE t_teaching_assignment (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  term_id BIGINT UNSIGNED NOT NULL,
+  course VARCHAR(100) NOT NULL,
+  teacher_id BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_teach_assignment (term_id, course, teacher_id),
+  FOREIGN KEY(term_id) REFERENCES t_teaching_term (id),
+  FOREIGN KEY(teacher_id) REFERENCES t_user (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE t_teaching_plan (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  assignment_id BIGINT UNSIGNED NOT NULL,
+  status VARCHAR(16) NOT NULL,
+  opinion VARCHAR(300) NOT NULL,
+  PRIMARY KEY (id),
+  FOREIGN KEY(assignment_id) REFERENCES t_teaching_assignment (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE INDEX ix_t_teaching_plan_assignment_id ON t_teaching_plan (assignment_id);
+
+CREATE TABLE t_teaching_session (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  plan_id BIGINT UNSIGNED NOT NULL,
+  lab_id BIGINT UNSIGNED NOT NULL,
+  category_code VARCHAR(32) NOT NULL,
+  start_at DATETIME(3) NOT NULL,
+  end_at DATETIME(3) NOT NULL,
+  minimum INTEGER NOT NULL,
+  PRIMARY KEY (id),
+  CONSTRAINT ck_teach_session_demand CHECK (start_at < end_at AND minimum > 0),
+  FOREIGN KEY(plan_id) REFERENCES t_teaching_plan (id),
+  FOREIGN KEY(lab_id) REFERENCES t_lab (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE INDEX ix_t_teaching_session_plan_id ON t_teaching_session (plan_id);
+
+CREATE INDEX ix_teach_session_scope ON t_teaching_session (lab_id, category_code, start_at);
+
+CREATE TABLE t_teaching_change (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  session_id BIGINT UNSIGNED NOT NULL,
+  start_at DATETIME(3) NOT NULL,
+  end_at DATETIME(3) NOT NULL,
+  reason VARCHAR(200) NOT NULL,
+  status VARCHAR(16) NOT NULL,
+  opinion VARCHAR(300) NOT NULL,
+  PRIMARY KEY (id),
+  CONSTRAINT ck_teach_change_time CHECK (start_at < end_at),
+  FOREIGN KEY(session_id) REFERENCES t_teaching_session (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE INDEX ix_t_teaching_change_session_id ON t_teaching_change (session_id);
+
+CREATE TABLE t_teaching_loan (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  session_id BIGINT UNSIGNED NOT NULL,
+  equipment_id BIGINT UNSIGNED NOT NULL,
+  collected_at DATETIME(3) NOT NULL,
+  returned_at DATETIME(3),
+  return_condition VARCHAR(200),
+  needs_review BOOL NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_teach_session_equipment (session_id, equipment_id),
+  FOREIGN KEY(session_id) REFERENCES t_teaching_session (id),
+  FOREIGN KEY(equipment_id) REFERENCES t_equipment (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE INDEX ix_teach_loan_open ON t_teaching_loan (equipment_id, returned_at);

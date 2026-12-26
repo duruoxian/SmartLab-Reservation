@@ -39,6 +39,7 @@ FocusScope {
         id: input
         anchors.fill: parent
         focus: true
+        Accessible.name: root.Accessible.name
         placeholderText: ""
         leftPadding: 10
         rightPadding: 10

@@ -57,11 +57,44 @@ class NotificationEventType(str, Enum):
     RESERVATION_CANCELLED = "reservation_cancelled"
     RESERVATION_APPROVED = "reservation_approved"
     RESERVATION_REJECTED = "reservation_rejected"
+    RESERVATION_REMINDER = "reservation_reminder"
     RESERVATION_NO_SHOW = "reservation_no_show"
     RESERVATION_LATE_RETURN = "reservation_late_return"
     ACCOUNT_FROZEN = "account_frozen"
     ACCOUNT_UNFROZEN = "account_unfrozen"
     CUSTODY_RELEASED = "custody_released"
+    SYSTEM_ANNOUNCEMENT = "system_announcement"
+    TEACHING_FEEDBACK = "teaching_feedback"
+    APPROVAL_OVERDUE = "approval_overdue"
+
+
+class NotificationCategory(str, Enum):
+    RESERVATION = "reservation"
+    VIOLATION = "violation"
+    CUSTODY = "custody"
+    ANNOUNCEMENT = "announcement"
+
+
+EVENT_CATEGORY: dict[str, str] = {
+    NotificationEventType.RESERVATION_CREATED.value: NotificationCategory.RESERVATION.value,
+    NotificationEventType.RESERVATION_CANCELLED.value: NotificationCategory.RESERVATION.value,
+    NotificationEventType.RESERVATION_APPROVED.value: NotificationCategory.RESERVATION.value,
+    NotificationEventType.RESERVATION_REJECTED.value: NotificationCategory.RESERVATION.value,
+    NotificationEventType.RESERVATION_REMINDER.value: NotificationCategory.RESERVATION.value,
+    NotificationEventType.RESERVATION_NO_SHOW.value: NotificationCategory.VIOLATION.value,
+    NotificationEventType.RESERVATION_LATE_RETURN.value: NotificationCategory.VIOLATION.value,
+    NotificationEventType.ACCOUNT_FROZEN.value: NotificationCategory.VIOLATION.value,
+    NotificationEventType.ACCOUNT_UNFROZEN.value: NotificationCategory.VIOLATION.value,
+    NotificationEventType.CUSTODY_RELEASED.value: NotificationCategory.CUSTODY.value,
+    NotificationEventType.APPROVAL_OVERDUE.value: NotificationCategory.RESERVATION.value,
+    NotificationEventType.TEACHING_FEEDBACK.value: NotificationCategory.RESERVATION.value,
+    NotificationEventType.SYSTEM_ANNOUNCEMENT.value: NotificationCategory.ANNOUNCEMENT.value,
+}
+
+CATEGORY_EVENTS: dict[str, tuple[str, ...]] = {
+    category.value: tuple(event for event, value in EVENT_CATEGORY.items() if value == category.value)
+    for category in NotificationCategory
+}
 
 
 class ApprovalDecision(str, Enum):
@@ -127,6 +160,8 @@ class ReasonCode(str, Enum):
     NO_CUSTODY = "no_custody"
     INVALID_RECEIVED_AT = "invalid_received_at"
     VIOLATION_NOT_FOUND = "violation_not_found"
+    # M05 消息通知。
+    NOTIFICATION_NOT_FOUND = "notification_not_found"
 
 
 # 仍然占用设备/计入个人并发额度的预约状态。

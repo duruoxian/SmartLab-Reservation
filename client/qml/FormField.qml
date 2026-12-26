@@ -11,7 +11,7 @@ ColumnLayout {
     property string hint: ""
     property string placeholderText: ""
     // 创建时记录一次密码字段身份：显隐按钮据此常驻，不随 echoMode 切换而消失。
-    property bool revealable: false
+    property bool passwordToggle: false
     property alias text: field.text
     property alias maximumLength: field.maximumLength
     property alias echoMode: field.echoMode
@@ -21,7 +21,7 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: 6
 
-    Component.onCompleted: root.revealable = (root.echoMode === TextInput.Password)
+    Component.onCompleted: root.passwordToggle = (root.echoMode === TextInput.Password)
 
     Label {
         text: root.label
@@ -36,13 +36,13 @@ ColumnLayout {
         Layout.fillWidth: true
         Accessible.name: root.label
         placeholderText: root.placeholderText
-        rightPadding: root.revealable ? 54 : 10
+        rightPadding: root.passwordToggle ? 48 : 10
         onAccepted: root.accepted()
 
         AppButton {
             variant: "ghost"
             compact: true
-            visible: root.revealable
+            visible: root.passwordToggle
             implicitWidth: 46
             implicitHeight: 28
             leftPadding: 4

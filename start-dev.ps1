@@ -34,7 +34,7 @@ $qtSource = Join-Path $scratch 'source'
 $qtBuild = Join-Path $scratch 'release'
 [IO.Directory]::CreateDirectory($qtSource) | Out-Null
 [IO.Directory]::CreateDirectory($build) | Out-Null
-Copy-Item -LiteralPath (Join-Path $client 'CMakeLists.txt'), (Join-Path $client 'src'), (Join-Path $client 'qml') -Destination $qtSource -Recurse -Force
+Copy-Item -LiteralPath (Join-Path $client 'CMakeLists.txt'), (Join-Path $client 'src'), (Join-Path $client 'qml'), (Join-Path $client 'assets') -Destination $qtSource -Recurse -Force
 $oldPath = $env:Path
 $oldPythonUtf8 = $env:PYTHONUTF8
 $env:Path = "$qt\bin;$tools\$MingwKit\bin;$tools\Ninja;$oldPath"

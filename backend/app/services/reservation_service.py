@@ -127,6 +127,7 @@ def notification_payload(reservation: Reservation, equipment, lab) -> dict:
         "equipment_name": equipment.equipment_name,
         "lab_id": lab.id,
         "lab_name": lab.lab_name,
+        "time_zone": lab.time_zone,
         "start_at": iso_utc(reservation.start_at),
         "end_at": iso_utc(reservation.end_at),
     }
@@ -263,6 +264,23 @@ def _insert_reservation(db: Session, *, day: date, user: User,
     raise last_error
 
 
+def cancel_without_penalty(db, reservation, equipment, lab, actor_id, reason, now):
+    """Administrative cancellation inside the caller's transaction."""
+    repo.delete_slots(db, reservation.id)
+    reservation.status = ReservationStatus.CANCELLED.value
+    reservation.cancel_reason = reason
+    db.add(NotificationEvent(
+        event_key=f"reservation_cancelled:{reservation.id}",
+        event_type=NotificationEventType.RESERVATION_CANCELLED.value,
+        reservation_id=reservation.id,
+        payload={**notification_payload(reservation, equipment, lab), "cancel_reason": reason},
+        available_at=now,
+    ))
+    user_repo.record_operation(db, "reservation_admin_cancel", "success", int(now.timestamp()),
+                               actor_id=actor_id, target_type="reservation",
+                               target_id=str(reservation.id), detail=reason)
+
+
 def _create(db: Session, user: User, form: schemas.ReservationCreate) -> dict:
     now = utcnow()
     begin_write(db)
@@ -323,6 +341,17 @@ def _create(db: Session, user: User, form: schemas.ReservationCreate) -> dict:
     if any(slot not in allowed for slot in slots):
         raise ApiError(400, "所选时段不在实验室开放时间内",
                        _reason(ReasonCode.OUTSIDE_OPEN_HOURS))
+
+    from app.repos import teaching_repo
+    from app.models.teaching import TeachingSession
+
+    if teaching_repo.overlapping_sessions(db, lab.id, equipment.category_code, start_at, end_at):
+        raise ApiError(409, "所选时段与教学课次重叠，同类设备暂停个人预约",
+                       {"reason": "teaching_restricted"})
+    loan = teaching_repo.open_loans(db, [equipment.id]).get(equipment.id)
+    if loan and teaching_repo.custody_blocks(
+            loan, start_at, end_at, db.get(TeachingSession, loan.session_id).end_at, now):
+        raise ApiError(409, "设备仍在教学领用中", {"reason": "teaching_custody"})
 
     # 8. 个人有效预约上限。
     active = repo.active_count(db, user.id, now)

@@ -205,6 +205,14 @@ def equipment_slots(
     occupied = repo.occupied_slot_starts(
         db, equipment.id, local_start_of_day(start, tz), local_start_of_day(start + timedelta(days=days), tz),
     )
+    from app.repos import teaching_repo
+    from app.models.teaching import TeachingSession
+
+    teaching_sessions = teaching_repo.overlapping_sessions(
+        db, lab.id, equipment.category_code, local_start_of_day(start, tz),
+        local_start_of_day(start + timedelta(days=days), tz))
+    loan = teaching_repo.open_loans(db, [equipment.id]).get(equipment.id)
+    loan_end = db.get(TeachingSession, loan.session_id).end_at if loan else None
     days_out = []
     for offset in range(days):
         day = start + timedelta(days=offset)
@@ -212,9 +220,16 @@ def equipment_slots(
         slots = []
         for slot_utc in open_local_slot_starts(day, hours, tz):
             slot = to_local(slot_utc, tz)
+            end_utc = slot_utc + timedelta(minutes=SLOT_MINUTES)
+            state = _slot_state(slot_utc, day, now, window_start, window_end, suspended, occupied)
+            if state not in {SlotState.PAST.value, SlotState.OUT_OF_WINDOW.value}:
+                if any(row.start_at < end_utc and row.end_at > slot_utc for row in teaching_sessions):
+                    state = "teaching"
+                elif loan and teaching_repo.custody_blocks(loan, slot_utc, end_utc, loan_end, now):
+                    state = SlotState.SUSPENDED.value
             slots.append(schemas.Slot(
                 start=_hm(slot), end=_hm(slot + timedelta(minutes=SLOT_MINUTES)),
-                state=_slot_state(slot_utc, day, now, window_start, window_end, suspended, occupied),
+                state=state,
             ))
         days_out.append(schemas.Day(date=day.isoformat(), weekday=day.isoweekday(), open=bool(hours), slots=slots))
     return schemas.SlotsResponse(

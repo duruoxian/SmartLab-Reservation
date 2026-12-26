@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import SmartLab.ui
 
-// 统一多行输入：自绘边框与占位文字。
+// 统一多行输入：自绘边框、占位文字与内容滚动。
 // TextArea 没有 maximumLength，超长内容在本组件 onTextChanged 内截断。
 Item {
     id: root
@@ -28,27 +28,41 @@ Item {
         border.width: 1
     }
 
-    TextArea {
-        id: area
+    ScrollView {
+        id: scroller
         anchors.fill: parent
-        placeholderText: ""
-        leftPadding: 10
-        rightPadding: 10
-        topPadding: 8
-        bottomPadding: 8
-        selectByMouse: true
-        wrapMode: TextEdit.Wrap
-        color: Theme.textPrimary
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontBody
-        background: null
-        onTextChanged: {
-            if (root.maxLength > 0 && area.length > root.maxLength) {
-                var pos = area.cursorPosition
-                area.text = area.text.slice(0, root.maxLength)
-                area.cursorPosition = Math.min(pos, root.maxLength)
+        clip: true
+        contentWidth: availableWidth
+        ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+
+        TextArea {
+            id: area
+            width: scroller.availableWidth
+            height: Math.max(implicitHeight, scroller.availableHeight)
+            Accessible.name: root.Accessible.name
+            placeholderText: ""
+            leftPadding: 10
+            rightPadding: 10
+            topPadding: 8
+            bottomPadding: 8
+            selectByMouse: true
+            wrapMode: TextEdit.Wrap
+            color: Theme.textPrimary
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontBody
+            background: null
+            onTextChanged: {
+                if (root.maxLength > 0 && area.length > root.maxLength) {
+                    var pos = area.cursorPosition
+                    area.text = area.text.slice(0, root.maxLength)
+                    area.cursorPosition = Math.min(pos, root.maxLength)
+                }
             }
         }
+    }
+
+    TapHandler {
+        onTapped: area.forceActiveFocus()
     }
 
     Label {

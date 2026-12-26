@@ -11,6 +11,26 @@ from app.models.enums import NotificationEventStatus
 from app.models.types import Id
 
 
+class Notification(Base):
+    __tablename__ = "t_notification"
+    __table_args__ = (
+        UniqueConstraint("event_id", "recipient_id", name="uq_notice_event_recipient"),
+        Index("ix_notice_recipient_list", "recipient_id", "deleted_at", "created_at", "id"),
+        Index("ix_notice_recipient_unread", "recipient_id", "deleted_at", "read_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+    event_id: Mapped[int] = mapped_column(
+        ForeignKey("t_notification_event.id", name="fk_notice_event"), nullable=False)
+    recipient_id: Mapped[int] = mapped_column(
+        ForeignKey("t_user.id", name="fk_notice_recipient"), nullable=False)
+    title: Mapped[str] = mapped_column(String(50), nullable=False)
+    content: Mapped[str] = mapped_column(String(500), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow, nullable=False)
+    read_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    deleted_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+
+
 class NotificationEvent(Base):
     __tablename__ = "t_notification_event"
     __table_args__ = (

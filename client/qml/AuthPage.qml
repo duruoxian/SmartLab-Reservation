@@ -82,22 +82,13 @@ Item {
                 Layout.alignment: Qt.AlignHCenter
                 spacing: 6
 
-                Rectangle {
+                Image {
+                    Layout.preferredWidth: 52
+                    Layout.preferredHeight: 52
+                    source: "qrc:/smartlab/assets/smartlab.png"
+                    fillMode: Image.PreserveAspectFit
+                    mipmap: true
                     Layout.alignment: Qt.AlignHCenter
-                    implicitWidth: 28
-                    implicitHeight: 28
-                    radius: Theme.radiusMd
-                    color: Theme.primary
-
-                    Label {
-                        anchors.centerIn: parent
-                        text: "智"
-                        textFormat: Text.PlainText
-                        color: Theme.textOnPrimary
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSection
-                        font.bold: true
-                    }
                 }
 
                 Label {

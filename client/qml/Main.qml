@@ -39,16 +39,18 @@ ApplicationWindow {
         { key: "equipmentDetail",    title: "设备详情",   page: "F04", roles: ["student", "teacher", "admin"], ready: true,  nav: false },
         { key: "reservationCreate",  title: "预约申请",   page: "F05", roles: ["student", "teacher", "admin"], ready: true,  nav: false },
         { key: "myReservations",     title: "我的预约",   page: "F06", roles: ["student", "teacher", "admin"], ready: true,  section: "功能" },
-        { key: "notifications",      title: "消息中心",   page: "F08", roles: ["student", "teacher", "admin"], ready: false, section: "功能" },
+        { key: "notifications",      title: "消息中心",   page: "F08", roles: ["student", "teacher", "admin"], ready: true,  section: "功能" },
         { key: "profile",            title: "个人中心",   page: "F02", roles: ["student", "teacher", "admin"], ready: true,  section: "功能" },
+        { key: "teaching", title: "教学资源", roles: ["admin", "teacher"], ready: true, section: "功能" },
         { key: "approval",           title: "审批工作台", page: "F07", roles: ["admin"], ready: true,  section: "管理" },
-        { key: "admin",              title: "后台管理",   page: "F09", roles: ["admin"], ready: false, section: "管理" },
-        { key: "stats",              title: "统计报表",   page: "F10", roles: ["admin"], ready: false, section: "管理" },
+        { key: "admin",              title: "后台管理",   page: "F09", roles: ["admin"], ready: true, section: "管理" },
+        { key: "stats",              title: "统计报表",   page: "F10", roles: ["admin"], ready: true, section: "管理" },
         { key: "roles",              title: "角色管理",   page: "",    roles: ["admin"], ready: true,  section: "管理" },
     ]
 
     property string page: "home"
     property int selectedEquipmentId: 0
+    signal reopenModule()
 
     function pageEntry(key) {
         for (let i = 0; i < pageRegistry.length; ++i)
@@ -67,7 +69,10 @@ ApplicationWindow {
         viewModel.clearMessage()
         if (key === "profile")
             viewModel.refreshProfile()
-        window.page = key
+        if (window.page === key)
+            window.reopenModule()
+        else
+            window.page = key
     }
 
     function openEquipmentDetail(equipmentId) {
@@ -86,6 +91,7 @@ ApplicationWindow {
         approval: approvalComponent,
         admin: adminComponent,
         stats: statsComponent,
+        teaching: teachingComponent,
         roles: rolesComponent,
     })
 
@@ -224,6 +230,7 @@ ApplicationWindow {
                 currentPage: window.page
                 userName: viewModel.user.name || ""
                 roleLabel: window.roleNames[viewModel.user.role] || ""
+                unreadCount: notificationViewModel.unreadCount
                 onNavigate: function (key) { window.navigate(key) }
                 onLogoutRequested: viewModel.logout()
             }
@@ -249,10 +256,19 @@ ApplicationWindow {
                     }
 
                     Loader {
+                        id: moduleLoader
                         asynchronous: true
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         sourceComponent: window.pageComponents[window.page] || homeComponent
+
+                        Connections {
+                            target: window
+                            function onReopenModule() {
+                                moduleLoader.active = false
+                                moduleLoader.active = true
+                            }
+                        }
                     }
                 }
             }
@@ -280,7 +296,11 @@ ApplicationWindow {
     }
     Component { id: myReservationsComponent; MyReservationsPage {} }
     Component { id: approvalComponent; ApprovalPage {} }
-    Component { id: notificationsComponent; NotificationPage {} }
+    Component {
+        id: notificationsComponent
+        NotificationPage { onNavigate: function (key) { window.navigate(key) } }
+    }
     Component { id: adminComponent; AdminPage {} }
     Component { id: statsComponent; StatsPage {} }
+    Component { id: teachingComponent; TeachingPage {} }
 }

@@ -319,9 +319,11 @@ def test_sql_script_matches_orm_metadata():
         if inline:
             uniques.add((inline.group(1),))
         tables[name] = (columns, uniques)
-    assert len(tables) == 16
+    assert set(tables) == set(Base.metadata.tables) | {"t_password_reset"}
     for name in ("t_dept", "t_lab", "t_lab_open_hour", "t_equipment", "t_reservation", "t_res_slot",
-                 "t_equipment_custody", "t_approval_log", "t_violation"):
+                 "t_equipment_custody", "t_approval_log", "t_violation", "t_notification",
+                 "t_teaching_term", "t_teaching_assignment", "t_teaching_plan",
+                 "t_teaching_session", "t_teaching_change", "t_teaching_loan"):
         table = Base.metadata.tables[name]
         columns, uniques = tables[name]
         assert set(table.columns.keys()) == columns, name

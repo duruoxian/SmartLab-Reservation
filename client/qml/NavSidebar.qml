@@ -15,6 +15,7 @@ Rectangle {
     property string currentPage: "home"
     property string userName: ""
     property string roleLabel: ""
+    property int unreadCount: 0
 
     signal navigate(string key)
     signal logoutRequested()
@@ -60,21 +61,12 @@ Rectangle {
             Layout.bottomMargin: 14
             spacing: 10
 
-            Rectangle {
-                implicitWidth: 28
-                implicitHeight: 28
-                radius: Theme.radiusMd
-                color: Theme.primary
-
-                Label {
-                    anchors.centerIn: parent
-                    text: "智"
-                    textFormat: Text.PlainText
-                    color: Theme.textOnPrimary
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSection
-                    font.bold: true
-                }
+            Image {
+                Layout.preferredWidth: 38
+                Layout.preferredHeight: 38
+                source: "qrc:/smartlab/assets/smartlab.png"
+                fillMode: Image.PreserveAspectFit
+                mipmap: true
             }
 
             ColumnLayout {
@@ -111,7 +103,7 @@ Rectangle {
                 readonly property bool isHeader: modelData.header !== undefined
 
                 Layout.fillWidth: true
-                height: row.isHeader ? 26 : Theme.navItemHeight
+                Layout.preferredHeight: row.isHeader ? 26 : Theme.navItemHeight
 
                 Label {
                     visible: row.isHeader
@@ -171,6 +163,28 @@ Rectangle {
                                 color: navItem.active ? Theme.primary : Theme.textSecondary
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontBody
+                            }
+
+                            Rectangle {
+                                objectName: !row.isHeader && row.modelData.key === "notifications"
+                                            ? "notificationsUnreadBadge" : ""
+                                visible: row.modelData.key === "notifications"
+                                         && sidebar.unreadCount > 0
+                                implicitWidth: Math.max(18, badgeText.implicitWidth + 10)
+                                implicitHeight: 18
+                                radius: 9
+                                color: Theme.primary
+
+                                Label {
+                                    id: badgeText
+                                    anchors.centerIn: parent
+                                    text: sidebar.unreadCount > 99
+                                          ? "99+" : String(sidebar.unreadCount)
+                                    textFormat: Text.PlainText
+                                    color: Theme.textOnPrimary
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontMicro
+                                }
                             }
 
                             Label {

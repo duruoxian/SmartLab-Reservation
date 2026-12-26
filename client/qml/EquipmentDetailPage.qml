@@ -135,6 +135,7 @@ PageShell {
     function slotStateLabel(state) {
         switch (state) {
         case "available": return "可预约"
+        case "teaching": return "教学限借"
         case "occupied": return "已占用"
         case "suspended": return "暂停接单"
         case "past": return "已过期"
@@ -145,6 +146,7 @@ PageShell {
 
     function slotFg(state) {
         switch (state) {
+        case "teaching": return Theme.warningFg
         case "occupied": return Theme.textDisabled
         case "suspended": return Theme.dangerFg
         case "past": return Theme.textDisabled
@@ -281,6 +283,7 @@ PageShell {
                     Layout.fillWidth: true
                     spacing: 8
 
+                    DetailRow { label: "设备 ID"; value: String(root.equipmentId) }
                     DetailRow { label: "设备编号"; value: root.detail.equipment_code || "-" }
                     DetailRow { label: "设备型号"; value: root.detail.model || "-" }
                     DetailRow { label: "设备分类"; value: root.detail.category_name || "-" }
@@ -453,7 +456,7 @@ PageShell {
                             readonly property bool selected: slotCell.available
                                                               && root.selectedSlots.indexOf(modelData.start) >= 0
                             readonly property bool occupied: modelData.state === "occupied"
-                            readonly property bool suspended: modelData.state === "suspended"
+                            readonly property bool suspended: modelData.state === "suspended" || modelData.state === "teaching"
 
                             width: 104
                             height: 36

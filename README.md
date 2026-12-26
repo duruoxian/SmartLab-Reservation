@@ -2,7 +2,7 @@
 
 软件项目管理课程小组项目（第9组 · 指导教师：彭顺顺）。
 
-面向学生、教师和实验室管理员，设计提供实验室设备浏览、预约申请、审批、签到/归还、违约记录、统计报表和后台管理的 C/S 架构系统。当前代码已实现 M01 用户与权限模块，其余业务模块保留为后续开发范围。
+面向学生、教师和实验室管理员，提供个人预约审批、设备领还、实验室后台、统计报表和学期教学设备保障。八模块开发联调使用 Windows 桌面客户端和本地 SQLite。实际测试见上级提交目录的八模块开发核对稿。
 
 ## 小组成员
 
@@ -16,9 +16,9 @@
 
 ## 技术栈
 
-- **客户端**：Windows 10/11，C++17、Qt 6、QML / Qt Quick；构建要求 CMake 3.22+、Qt 6.2+，当前链接 Quick、QuickControls2、Network。
+- **客户端**：Windows 10/11，C++17、Qt 6、QML / Qt Quick；构建要求 CMake 3.22+、Qt 6.2+，当前链接 Quick、QuickControls2、Network、Charts 和 Widgets。
 - **后端**：Python 3.10+、FastAPI、SQLAlchemy、PyJWT；具体依赖以 `backend/requirements.txt` 为准。
-- **数据库**：当前使用 SQLite 3；MySQL 8.0.16+ 全量设计脚本见 `backend/sql/smartlab_schema_mysql80.sql`，不表示已完成 MySQL 部署或全模块实现。
+- **数据库**：当前使用 SQLite 3；MySQL 8.0.16+ 建表脚本见 `backend/sql/smartlab_schema_mysql80.sql`，MySQL 实机联调待验证。
 - **接口**：HTTP/JSON，受保护请求使用 `Authorization: Bearer <JWT>`；鉴权成功通过响应头 `X-SmartLab-Token` 滚动续签。
 
 ## 系统模块
@@ -26,14 +26,15 @@
 | 模块 | 说明 | 当前状态 |
 | :--- | :--- | :--- |
 | M01 | 用户与权限 | 已有账号、资料、会话、恢复码和管理员角色管理实现 |
-| M02 | 设备与实验室资源 | 设计阶段；客户端设备首页为占位入口 |
-| M03 | 预约管理 | 设计阶段 |
-| M04 | 审批与签到归还 | 设计阶段 |
-| M05 | 消息通知 | 设计阶段 |
-| M06 | 后台管理 | 设计阶段；现有账号查询、角色修改属于 M01 |
-| M07 | 统计报表 | 设计阶段 |
+| M02 | 设备与实验室资源 | 浏览、检索、详情、14 天日历和教学限借 |
+| M03 | 预约管理 | 提交、本人及设备冲突校验、自助取消和教学调课联动 |
+| M04 | 审批与签到归还 | 教师待审优先、裁定、签到归还、违约与冻结 |
+| M05 | 消息通知 | 本人收件箱、公告、自动提醒、教学反馈和免责取消通知 |
+| M06 | 后台管理 | 台账、账号启停、审计与 Excel 导入 |
+| M07 | 统计报表 | 组合筛选、柱状图、折线图、审批饼图、CSV 与 PNG |
+| M08 | 教学资源 | 核对任课、学期计划、容量审核、统一领还与调课 |
 
-当前 ORM 自动建表范围是 `t_user`、`t_dict`、`t_auth_session`、`t_operation_log` 四表。MySQL 脚本包含全系统十六张设计表；额外业务表不会由当前应用自动创建，`create_all` 也不代替数据库迁移。
+SQLite 模型共 21 表，新教学表在本地开发库启动时创建。MySQL 脚本共 22 表，包含保留的 `t_password_reset`。已有 MySQL 库升级前须核对备份、版本及脚本末尾的 M08 建表段。
 
 ## 项目目录
 
@@ -59,7 +60,7 @@
 
 [整体 UML 源文件](doc/project/UML/智约系统整体UML.vsdx)作为既有设计资料保留。本轮未重绘，也未验证图形布局、连线与当前物理表结构一致。数据库页部分字段仍需同步，例如 `last_active_at` 与当前 `last_activity_at`；概念事件键与 `(event_id, recipient_id)` 物理唯一约束也需区分。当前实现以代码及正式文档的现状说明为准，MySQL 物理设计以 SQL 脚本为准。
 
-## M01 本地运行
+## 本地运行
 
 从仓库根目录执行：
 
@@ -73,6 +74,15 @@
 
 单独构建客户端可运行 `.\start-dev.ps1 -BuildOnly`，产物在 `build/SmartLab.exe`。Windows Qt 构建使用临时英文路径，以兼容仓库处于中文目录的情况。
 
-在其他机器上，将 `backend/requirements.txt` 安装到项目 Python 环境。调试后端时，从 `backend/` 运行 `python -m uvicorn app.main:app --host 127.0.0.1 --port 8765`。健康检查和接口文档分别位于 `/api/health` 和 `/docs`。安装 `backend/requirements-dev.txt` 后可在 `backend/` 运行 `python -m pytest -q`；仓库已有测试代码，不代表本轮已经执行或通过测试。
+在其他机器上，将 `backend/requirements.txt` 安装到项目 Python 环境。调试后端时，从 `backend/` 运行 `python -m uvicorn app.main:app --host 127.0.0.1 --port 8765`。健康检查和接口文档分别位于 `/api/health` 和 `/docs`。安装 `backend/requirements-dev.txt` 后可在 `backend/` 运行 `python -m pytest -q`。
 
-M01 个人中心展示当前违约次数和预约冻结状态，违约明细及自动处理闭环由后续 M04 提供。JWT 与服务端会话共同校验，默认空闲有效期为 30 分钟；当前没有独立 `/refresh` 接口或 `refresh_token`。默认 SQLite 开发进程使用临时 JWT 签名密钥，重启后需要重新登录。MySQL 联调通过 `SMARTLAB_DB_URL` 和至少 32 字节的 `SMARTLAB_JWT_SECRET` 配置；本项目未预设 MySQL 主机、库名或数据库账号。
+个人中心展示违约次数和预约冻结状态。管理员在审批工作台查询和处置违约与实物占用。JWT 与服务端会话共同校验，默认空闲有效期为 30 分钟；当前没有独立 `/refresh` 接口或 `refresh_token`。默认 SQLite 开发进程使用临时 JWT 签名密钥，重启后需要重新登录。MySQL 联调通过 `SMARTLAB_DB_URL` 和至少 32 字节的 `SMARTLAB_JWT_SECRET` 配置；本项目未预设 MySQL 主机、库名或数据库账号。
+
+## Excel 导入与教学演示
+
+- 在项目 Python 环境安装 `backend/requirements.txt`，其中 openpyxl 用于读取 .xlsx。
+- 后台管理的设备导入首行依次为 `equipment_code`、`equipment_name`、`lab_id`、`category_code`、`model`。实验室和类型须已存在。校验失败时，整批回滚并返回出错行。
+- 管理员先在「教学资源」建立学期、核对任课。教师申报课次，经审核后日历自动限借。任课教师在上课期间统一领用，归还时间和状况按实物登记。
+- 统计使用当前设备与开放配置估算服务时长。历史设备状态与开放配置快照待补。
+
+真实型号、厂商规格来源与独立体验库的启动方式见[演示设备型号与来源](doc/reference/演示设备型号与来源.md)。
