@@ -62,13 +62,15 @@ SQLite 模型共 21 表，新教学表在本地开发库启动时创建。MySQL 
 
 ## 本地运行
 
-从仓库根目录执行：
+首次运行在仓库根目录准备 Python 3.11+ 虚拟环境；之后只需执行最后一行：
 
 ```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt
 .\start-dev.ps1
 ```
 
-脚本中的默认 Python、Qt 路径是开发者机器配置，不保证适用于每台电脑。可通过 `-Python`、`-QtRoot`、`-QtVersion`、`-MingwKit` 或 `-Port` 指定本机环境。脚本构建桌面程序并默认在 `127.0.0.1:8765` 启动 API；退出桌面程序后，本次启动的 API 会关闭。本地 SQLite 文件默认是 `backend/data/smartlab.sqlite3`。普通用户可在客户端注册学生或教师账号。
+脚本优先使用项目 `.venv`，其次使用 PATH 中的 Python。默认从 `C:\Qt` 中选择已安装 Qt Charts 的最新 Qt 6.2+ MinGW 64 位版本；CMake、Ninja、MinGW 优先检查 Qt Tools 下的默认路径，再查 PATH。可通过 `-Python`、`-QtRoot`、`-QtVersion`、`-MingwKit` 或 `-Port` 指定本机环境。脚本构建桌面程序并默认在 `127.0.0.1:8765` 启动 API，`/api/health` 返回 200 后才打开客户端；退出桌面程序后，本次启动的 API 会关闭。本地 SQLite 文件默认是 `backend/data/smartlab.sqlite3`。普通用户可在客户端注册学生或教师账号。
 
 如需初始化管理员，执行 `.\start-dev.ps1 -CreateAdmin`，按提示设定密码和预留手机号。默认管理员工号是 `admin0001`。使用自定义工号时，在 `backend/` 中运行所用 Python 的 `-m app.seed_admin --user-no <工号>`。注册或初始化时会显示一次恢复码，请妥善保存。找回密码需要工号或学号、预留手机号和一次性恢复码；手机号不代表已完成短信验证。个人中心可用当前密码生成新恢复码。
 

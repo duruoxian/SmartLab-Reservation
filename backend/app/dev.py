@@ -5,6 +5,7 @@ import socket
 import subprocess
 import threading
 import time
+from http.client import HTTPConnection
 from pathlib import Path
 
 import uvicorn
@@ -26,6 +27,14 @@ def run(client: str, port: int) -> int:
                 if not worker.is_alive() or time.monotonic() >= deadline:
                     raise RuntimeError("The local API did not become ready.")
                 time.sleep(0.1)
+            connection = HTTPConnection("127.0.0.1", listener.getsockname()[1], timeout=5)
+            try:
+                connection.request("GET", "/api/health")
+                status = connection.getresponse().status
+                if status != 200:
+                    raise RuntimeError(f"Local API health check failed (HTTP {status}). Check the database.")
+            finally:
+                connection.close()
             desktop = subprocess.Popen([str(executable), "--api-url", address], cwd=executable.parent)
             return desktop.wait()
         finally:
