@@ -67,9 +67,16 @@ PageShell {
         return "可供 " + check.available + " 台，最低 " + check.minimum + " 台，缺 "
             + check.shortage + " 台，未签到冲突 " + check.conflicts + " 条，保护领用 " + check.protected + " 台"
     }
-    function period(row) {
-        return new Date(row.start_at).toLocaleString(Qt.locale(), "yyyy-MM-dd HH:mm")
-            + "–" + new Date(row.end_at).toLocaleString(Qt.locale(), "HH:mm")
+    function period(row, labId) {
+        const id = labId ?? row.lab_id
+        const zone = page.labs.find(item => item.id === id)?.time_zone
+        if (!zone)
+            return "—"
+        const start = workspaceApi.localDateTime(row.start_at, zone)
+        const end = workspaceApi.localDateTime(row.end_at, zone)
+        if (!start || !end)
+            return "—"
+        return start + "–" + (start.slice(0, 10) === end.slice(0, 10) ? end.slice(11) : end)
     }
     function createTerm() {
         form.edit("建立学期", [{key:"name", label:"学期名称"},
@@ -266,7 +273,7 @@ PageShell {
                     case "session": return "课次 #" + row.session.id + "  " + page.period(row.session)
                                            + "  ·  实验室 #" + row.session.lab_id + " / " + row.session.category_code
                                            + "  ·  保底 " + row.session.minimum + " 台"
-                    case "change": return "调课 #" + row.change.id + "  " + page.period(row.change)
+                    case "change": return "调课 #" + row.change.id + "  " + page.period(row.change, row.session.lab_id)
                                           + "  ·  " + page.statusNames[row.change.status] + "  ·  " + row.change.reason
                                           + (row.change.opinion ? "\n" + row.change.opinion : "")
                     case "loan": return row.loan.code + "  ·  "

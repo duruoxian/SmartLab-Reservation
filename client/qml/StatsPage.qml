@@ -20,7 +20,26 @@ PageShell {
                                  "teaching_minimum", "teaching_collected"]
     readonly property var rateKeys: ["utilization", "violation_rate", "approval_rate"]
 
+    property bool readyForQueries: false
+    property int chartRevision: 0
+    readonly property string filterKey: JSON.stringify([fromDay.text, toDay.text, grain.currentIndex,
+                                                       lab.currentValue || 0, category.currentValue || "", equipment.text])
+    onFilterKeyChanged: {
+        if (readyForQueries)
+            invalidateReport()
+    }
+
+    function invalidateReport() {
+        ++queryNumber
+        report = null
+        draw()
+        failed = false
+        message = ""
+    }
+
     function query() {
+        invalidateReport()
+        const serial = queryNumber
         if (!fromDay.valid || !toDay.valid || fromDay.text > toDay.text) {
             failed = true
             message = "请输入有效日期，并确认开始日期不晚于结束日期。"
@@ -36,7 +55,6 @@ PageShell {
             args += "&category=" + encodeURIComponent(categoryCode)
         if (equipment.text)
             args += "&equipment_id=" + encodeURIComponent(equipment.text)
-        const serial = ++queryNumber
         workspaceApi.request(page, "GET", "/api/stats?" + args, {}, function(ok, data, info) {
             if (serial !== page.queryNumber)
                 return
@@ -52,6 +70,7 @@ PageShell {
         return rateKeys.includes(key) ? (value * 100).toFixed(2) + "%" : String(value)
     }
     function draw() {
+        ++chartRevision
         chart.removeAllSeries()
         if (!report)
             return
@@ -98,6 +117,7 @@ PageShell {
         }
     }
     Component.onCompleted: {
+        readyForQueries = true
         query()
         workspaceApi.request(page, "GET", "/api/labs", {}, function(ok, data) {
             if (ok) {
@@ -109,25 +129,41 @@ PageShell {
 
     FileDialog {
         id: csvDialog
+        property int serial: -1
         title: "保存当前报表 CSV"
         fileMode: FileDialog.SaveFile
         nameFilters: ["CSV 文件 (*.csv)"]
         defaultSuffix: "csv"
         onAccepted: {
+            if (!page.report || serial !== page.queryNumber)
+                return
             page.failed = !workspaceApi.saveCsv(selectedFile, page.report.csv)
             page.message = page.failed ? "CSV 保存失败" : "CSV 已保存"
         }
     }
     FileDialog {
         id: pngDialog
+        property int revision: -1
         title: "保存图表 PNG"
         fileMode: FileDialog.SaveFile
         nameFilters: ["PNG 图片 (*.png)"]
         defaultSuffix: "png"
-        onAccepted: chart.grabToImage(function(result) {
-            page.failed = !result.saveToFile(workspaceApi.localPath(pngDialog.selectedFile))
-            page.message = page.failed ? "图表保存失败" : "图表已保存"
-        })
+        onAccepted: {
+            if (!page.report || revision !== page.chartRevision)
+                return
+            const capturedRevision = revision
+            const path = workspaceApi.localPath(selectedFile)
+            const started = chart.grabToImage(function(result) {
+                if (!page.report || capturedRevision !== page.chartRevision)
+                    return
+                page.failed = !result || !result.saveToFile(path)
+                page.message = page.failed ? "图表保存失败" : "图表已保存"
+            })
+            if (!started) {
+                page.failed = true
+                page.message = "图表保存失败"
+            }
+        }
     }
     RowLayout {
         Layout.fillWidth: true
@@ -223,8 +259,22 @@ PageShell {
         ComboBox { id: chartKind; model: ["柱状图", "折线图", "审批饼图"]; onActivated: page.draw() }
         ComboBox { id: indicator; model: page.labels; enabled: chartKind.currentIndex !== 2; onActivated: page.draw() }
         Item { Layout.fillWidth: true }
-        AppButton { text: "导出 CSV"; enabled: page.report !== null; onClicked: csvDialog.open() }
-        AppButton { text: "导出 PNG"; enabled: page.report !== null; onClicked: pngDialog.open() }
+        AppButton {
+            text: "导出 CSV"
+            enabled: page.report !== null
+            onClicked: {
+                csvDialog.serial = page.queryNumber
+                csvDialog.open()
+            }
+        }
+        AppButton {
+            text: "导出 PNG"
+            enabled: page.report !== null
+            onClicked: {
+                pngDialog.revision = page.chartRevision
+                pngDialog.open()
+            }
+        }
     }
     ChartView {
         id: chart

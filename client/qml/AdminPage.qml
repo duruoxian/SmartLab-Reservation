@@ -16,8 +16,13 @@ PageShell {
     property int currentPage: 1
     readonly property var keys: ["equipment", "labs", "users", "operations"]
 
-    function request(method, endpoint, values, callback) {
+    property int queryNumber: 0
+
+    function request(method, endpoint, values, callback, serial) {
         workspaceApi.request(page, method, page.prefix + endpoint, values, function(ok, data, info) {
+            // Only list requests carry a serial; saves must always finish.
+            if (serial !== undefined && serial !== page.queryNumber)
+                return
             if (!ok) {
                 page.failed = true
                 const details = data?.errors || data?.fields || []
@@ -31,10 +36,16 @@ PageShell {
         })
     }
 
-    function refresh() {
+    function refresh(targetPage) {
+        const serial = ++queryNumber
+        const requestedPage = targetPage === undefined ? currentPage : targetPage
+        if (failed) {
+            failed = false
+            message = ""
+        }
         const activeTab = tabs.currentIndex
         const keyword = search.text.trim()
-        let endpoint = keys[activeTab] + "?page=" + currentPage
+        let endpoint = keys[activeTab] + "?page=" + requestedPage
         if (activeTab === 0 || activeTab === 2)
             endpoint += "&keyword=" + encodeURIComponent(keyword)
         if (activeTab === 2 && roles.currentIndex > 0)
@@ -55,9 +66,9 @@ PageShell {
                 endpoint += "&until=" + Math.floor(new Date(until.parse(until.text).getFullYear(), until.parse(until.text).getMonth(), until.parse(until.text).getDate() + 1).getTime() / 1000)
         }
         request("GET", endpoint, {}, function(data) {
-            if (activeTab === tabs.currentIndex)
-                page.rows = data
-        })
+            page.currentPage = requestedPage
+            page.rows = data
+        }, serial)
     }
 
     function saved(data) {
@@ -155,6 +166,7 @@ PageShell {
         id: tabs
         Layout.fillWidth: true
         onCurrentIndexChanged: {
+            ++page.queryNumber
             page.currentPage = 1
             page.rows = []
             search.text = ""
@@ -175,13 +187,13 @@ PageShell {
             Layout.fillWidth: true
             visible: tabs.currentIndex !== 1
             placeholderText: tabs.currentIndex === 3 ? "操作代码" : "搜索编号或名称"
-            onAccepted: { page.currentPage = 1; page.refresh() }
+            onAccepted: page.refresh(1)
         }
         ComboBox { id: roles; visible: tabs.currentIndex === 2; model: ["全部角色","student","teacher","admin"] }
         AppTextField { id: actor; visible: tabs.currentIndex === 3; Layout.preferredWidth: 110; placeholderText: "操作人 ID" }
         DateInput { id: since; visible: tabs.currentIndex === 3; label: "日志开始日期"; placeholderText: "开始日期" }
         DateInput { id: until; visible: tabs.currentIndex === 3; label: "日志结束日期"; placeholderText: "结束日期" }
-        AppButton { text: "查询"; onClicked: { page.currentPage = 1; page.refresh() } }
+        AppButton { text: "查询"; onClicked: page.refresh(1) }
         AppButton {
             visible: tabs.currentIndex < 2
             variant: "primary"
@@ -262,8 +274,8 @@ PageShell {
     Label { visible: page.rows.length === 0; text: "暂无匹配记录" }
     RowLayout {
         visible: tabs.currentIndex !== 1
-        AppButton { text: "上一页"; enabled: page.currentPage > 1; onClicked: { --page.currentPage; page.refresh() } }
+        AppButton { text: "上一页"; enabled: page.currentPage > 1; onClicked: page.refresh(page.currentPage - 1) }
         Label { text: "第 " + page.currentPage + " 页" }
-        AppButton { text: "下一页"; enabled: page.rows.length === 50; onClicked: { ++page.currentPage; page.refresh() } }
+        AppButton { text: "下一页"; enabled: page.rows.length === 50; onClicked: page.refresh(page.currentPage + 1) }
     }
 }
