@@ -5,6 +5,13 @@ from sqlalchemy import select
 from app.models.teaching import TeachingLoan, TeachingPlan, TeachingSession
 
 
+def has_plan_overlap(db, session, start_at, end_at):
+    return db.scalar(select(TeachingSession.id).where(
+        TeachingSession.plan_id == session.plan_id, TeachingSession.id != session.id,
+        TeachingSession.start_at < end_at, TeachingSession.end_at > start_at,
+    ).limit(1)) is not None
+
+
 def overlapping_sessions(db, lab_id, category_code, start_at, end_at):
     return list(db.scalars(
         select(TeachingSession).join(TeachingPlan)

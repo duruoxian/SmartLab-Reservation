@@ -1,6 +1,7 @@
 from datetime import datetime, time, timedelta
 from uuid import uuid4
 
+import pytest
 from sqlalchemy import select
 
 from app.core.database import SessionLocal
@@ -19,7 +20,7 @@ def body(reply):
     return reply.json()["data"]
 
 
-def setup_class(client, minimum=2):
+def setup_class(client, minimum=2, *, second_session=False):
     admin, teacher, student = [make_user(role) for role in ("admin", "teacher", "student")]
     ah, th, sh = [auth_headers(client, account) for account in (admin, teacher, student)]
     day = utcnow().astimezone(zone("Asia/Shanghai")).date() + timedelta(days=2)
@@ -35,6 +36,9 @@ def setup_class(client, minimum=2):
     session = {"lab_id": lab, "category_code": "instrument", "start_at": iso_utc(start),
                "end_at": iso_utc(start + timedelta(hours=1)), "minimum": minimum}
     plan = {"assignment_id": assigned["id"], "sessions": [session]}
+    if second_session:
+        plan["sessions"].append({**session, "start_at": iso_utc(start + timedelta(hours=2)),
+                                 "end_at": iso_utc(start + timedelta(hours=3))})
     assert client.post("/api/teaching/plans", headers=sh, json=plan).status_code == 403
     assert client.post("/api/teaching/plans", headers=th, json={
         **plan, "sessions": [{**session, "minimum": 0}]}).status_code == 400
@@ -61,6 +65,48 @@ def test_teaching_calendar_blocks_spare_and_crossing_reservations(client):
     assert slots["14:00"] == "teaching"
     assert slots["15:00"] == "available"
     body(client.post("/api/reservations", headers=sh, json={**request, "start_time": "15:00", "end_time": "15:30"}))
+
+
+def change_data(target):
+    return {"start_at": iso_utc(target), "end_at": iso_utc(target + timedelta(hours=1)), "reason": "教师会议"}
+
+
+@pytest.mark.parametrize("minutes", [120, 90, 150], ids=["exact", "partial-before", "partial-after"])
+def test_change_blocks_same_plan_overlap_even_with_spare_capacity(client, minutes):
+    _, th, _, _, start, _, session_id = setup_class(client, minimum=1, second_session=True)
+    data = change_data(start + timedelta(minutes=minutes))
+    for action in ("change-preview", "changes"):
+        response = client.post(f"/api/teaching/sessions/{session_id}/{action}", headers=th, json=data)
+        assert response.status_code == 409, response.text
+
+
+@pytest.mark.parametrize("hours", [1, 3])
+def test_change_allows_adjacent_sessions(client, hours):
+    ah, th, _, _, start, _, session_id = setup_class(client, minimum=1, second_session=True)
+    data = change_data(start + timedelta(hours=hours))
+    path = f"/api/teaching/sessions/{session_id}"
+    body(client.post(path + "/change-preview", headers=th, json=data))
+    change = body(client.post(path + "/changes", headers=th, json=data))["id"]
+    result = body(client.put(f"/api/teaching/changes/{change}/review", headers=ah, json={"decision": "approve"}))
+    assert result["status"] == "approved"
+
+
+def test_change_review_rechecks_plan_after_another_change_approved(client):
+    ah, th, _, _, start, _, session_id = setup_class(client, minimum=1, second_session=True)
+    sessions = body(client.get("/api/teaching/plans", headers=th))[0]["sessions"]
+    data = change_data(start + timedelta(hours=4))
+    reviews = []
+    for session in sessions:
+        path = f"/api/teaching/sessions/{session['id']}/changes"
+        change = body(client.post(path, headers=th, json=data))["id"]
+        reviews.append(f"/api/teaching/changes/{change}/review")
+    approve = {"decision": "approve"}
+    assert body(client.put(reviews[1], headers=ah, json=approve))["status"] == "approved"
+    assert client.put(reviews[0], headers=ah, json=approve).status_code == 409
+    with SessionLocal() as db:
+        assert db.get(TeachingSession, session_id).start_at == start
+    sessions = body(client.get("/api/teaching/plans", headers=th))[0]["sessions"]
+    assert sessions[0]["changes"][0]["status"] == "pending"
 
 
 def test_change_rechecks_custody_then_cancels_only_unsigned(client):

@@ -265,14 +265,24 @@ def _can_move(db, session):
         raise ApiError(409, "已上课或发生领用的课次不能调课")
 
 
+def _validate_change(db, session, assignment, target, *, preview=False, reviewing=False):
+    # 不同课次可同时申请同一时段，写事务按计划串行复核，不能只锁各自的课次。
+    if not preview:
+        _get(db, TeachingPlan, session.plan_id, lock=True)
+    _can_move(db, session)
+    lab = _get(db, Lab, session.lab_id, lock=reviewing)
+    term = _get(db, TeachingTerm, assignment.term_id)
+    _validate_session(db, term, lab, target.start_at, target.end_at, session.category_code)
+    if teaching_repo.has_plan_overlap(db, session, target.start_at, target.end_at):
+        raise ApiError(409, "同一任课计划的课次不能重叠")
+    return lab
+
+
 def propose_change(db, actor, session_id, form, *, preview=False):
     if not preview:
         begin_write(db)
     session, assignment = _session_owner(db, actor, session_id, lock=not preview)
-    _can_move(db, session)
-    lab = _get(db, Lab, session.lab_id)
-    term = _get(db, TeachingTerm, assignment.term_id)
-    _validate_session(db, term, lab, form.start_at, form.end_at, session.category_code)
+    _validate_change(db, session, assignment, form, preview=preview)
     info, _ = _capacity(db, session, form.start_at, form.end_at, moving=True)
     if preview:
         return info
@@ -301,10 +311,7 @@ def review_change(db, actor, change_id, form):
     if form.decision == "reject":
         change.status, change.opinion = "rejected", form.opinion
     else:
-        _can_move(db, session)
-        lab = _get(db, Lab, session.lab_id, lock=True)
-        term = _get(db, TeachingTerm, assignment.term_id)
-        _validate_session(db, term, lab, change.start_at, change.end_at, session.category_code)
+        lab = _validate_change(db, session, assignment, change, reviewing=True)
         check, conflicts = _capacity(db, session, change.start_at, change.end_at, moving=True, lock=True)
         if check["shortage"]:
             change.status = "deferred"
